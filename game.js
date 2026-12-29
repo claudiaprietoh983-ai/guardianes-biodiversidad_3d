@@ -148,20 +148,13 @@ shadowTree(person);person.setEnabled(false);
 const oldCarMeshes=car.getChildMeshes(),oldPersonMeshes=person.getChildMeshes();
 let detailedCar=null, avatarModels={}, rollingWheels=[],wheelAngle=0;
 function hidePlaceholder(meshes){for(const m of meshes){m.setEnabled(false);shadows.removeShadowCaster(m,false)}}
-function hardhat(root,head,height,isFemale){
- const group=new B.TransformNode("EPP casco industrial",scene);
- // The glTF skeleton is in metres. Position in model-world space before binding to head.
- const brimY=height-.047, z=.009;
- const rim=cyl("visera casco",.136,.138,.017,white,new V(0,brimY,z+.021),group,40);rim.scaling.z=1.23;
- const shell=sphere("carcasa casco",.263,.176,.298,white,new V(0,brimY+.047,z),group,32);
- const ridge=sphere("nervadura casco",.045,.022,.24,white,new V(0,brimY+.133,z),group,20);
- if(isFemale){
-  let ponyModel=sphere("cabello recogido",.086,.24,.096,hair,new V(0,height-.200,-.118),group,22);
-  ponyModel.rotation.x=-.25;
-  let streak=sphere("reflejos del cabello",.022,.19,.038,highlight,new V(.027,height-.205,-.15),group,18);streak.rotation.x=-.25;
- }
- group.computeWorldMatrix(true);head.computeWorldMatrix(true);group.setParent(head);
- shadowTree(group);group.getChildMeshes().forEach(m=>m.receiveShadows=true);
+// The white safety helmet is now sculpted into each GLB and attached to the head rig.
+function attachPony(head,height){
+ const group=new B.TransformNode("cabello recogido",scene);
+ let t=sphere("cola de cabello",.074,.22,.078,hair,new V(0,height-.20,-.121),group,22);
+ t.rotation.x=-.29;
+ let streak=sphere("visos",.019,.16,.032,highlight,new V(.024,height-.208,-.149),group,18);streak.rotation.x=-.29;
+ group.computeWorldMatrix(true);head.computeWorldMatrix(true);group.setParent(head);shadowTree(group);
 }
 async function loadDetailedModels(){
  const load=async(file,parent)=>{
@@ -179,25 +172,41 @@ async function loadDetailedModels(){
  hidePlaceholder(oldCarMeshes);
  // Parent is temporarily enabled so the linked head transform can be evaluated in the bind pose.
  person.setEnabled(true);
- for(let [gender,file,height] of [["female","guardiana05.glb",1.7024],["male","guardian05.glb",1.7847]]){
+ for(let [gender,file,height] of [["female","guardiana06.glb",1.7024],["male","guardian06.glb",1.7847]]){
   let data=await load(file,person),{r,root}=data;
   r.animationGroups.forEach(a=>a.stop());
   const head=[...r.transformNodes,...r.meshes].find(n=>n.name==="head");
-  root.computeWorldMatrix(true);if(head)hardhat(root,head,height,gender==="female");
+  root.computeWorldMatrix(true);if(head&&gender==="female")attachPony(head,height);
   avatarModels[gender]={root,groups:r.animationGroups,current:null};
   root.setEnabled(false);
  }
  hidePlaceholder(oldPersonMeshes);person.setEnabled(false);
 }
 function selectDetailedAvatar(gender){
- for(let [k,a] of Object.entries(avatarModels)){a.root.setEnabled(k===gender);a.groups.forEach(g=>g.stop());a.current=null}
+ for(let [k,a] of Object.entries(avatarModels)){a.root.setEnabled(k===gender);a.groups.forEach(g=>g.stop());a.current=null;a.previous=null;a.blend=1}
 }
-function animateDetailedAvatar(moving,running){
- let a=avatarModels[selected];if(!a)return;let name=moving?"walk":"idle",rate=moving?(running?2.25:1.18):1;
- if(a.current!==name){a.groups.forEach(g=>g.stop());let group=a.groups.find(g=>g.name===name);if(group){group.start(true,rate);a.current=name}}
- let group=a.groups.find(g=>g.name===name);if(group)group.speedRatio=rate;
+function animateDetailedAvatar(moving,running,velocity,dt){
+ let a=avatarModels[selected];if(!a)return;
+ let name=moving?(running?"run":"walk"):"idle";
+ let rate=name==="idle"?1:clamp(velocity/(name==="run"?3.45:1.62),.36,1.22);
+ let target=a.groups.find(g=>g.name===name);if(!target)return;
+ if(a.current!==name){
+  let outgoing=a.groups.find(g=>g.name===a.current);
+  if(a.previous&&a.previous!==outgoing)a.previous.stop();
+  let fraction=0;
+  if(outgoing&&a.current!=="idle"&&name!=="idle"){
+   let f=outgoing.animatables?.[0]?.masterFrame??outgoing.from;
+   fraction=clamp((f-outgoing.from)/Math.max(1,outgoing.to-outgoing.from),0,1);
+  }
+  target.stop();target.start(true,rate);
+  if(fraction>0)target.goToFrame(target.from+(target.to-target.from)*fraction);
+  if(outgoing&&outgoing!==target){outgoing.setWeightForAllAnimatables(1);target.setWeightForAllAnimatables(0);a.previous=outgoing;a.blend=0;}
+  else{target.setWeightForAllAnimatables(1);a.previous=null;a.blend=1;}
+  a.current=name;
+ }
+ target.speedRatio=rate;
+ if(a.previous){a.blend=Math.min(1,a.blend+dt/(name==="idle"?.20:.16));let t=a.blend*a.blend*(3-2*a.blend);target.setWeightForAllAnimatables(t);a.previous.setWeightForAllAnimatables(1-t);if(a.blend>=1){a.previous.stop();a.previous=null;target.setWeightForAllAnimatables(1)}}
 }
-
 // Fauna silvestre estilizada, articulada y ubicada por hábitat.
 const fauna=[],brown=mat("pelaje chigüiro","#8a6748"),brownDark=mat("pelaje oscuro","#593e2c"),eye=mat("ojos","#161a15"),feather=mat("plumas blancas","#f1eee0"),beak=mat("pico","#e6a43f"),iguanaM=mat("escamas","#4d8239"),iguanaDark=mat("cresta","#31582d"),macawBlue=mat("azul guacamaya","#136aa0"),macawGold=mat("amarillo guacamaya","#eeb42b"),black=mat("negro fauna","#282a22"),morfo=mat("alas iridiscentes","#287dc3",.2);morfo.backFaceCulling=false;
 function spec(id,common,sci,desc,x,z,radius,build){let root=new B.TransformNode(id,scene);root.position.set(x,h(x,z),z);let parts=build(root);fauna.push({id,common,sci,desc,root,x,z,radius,parts,phase:rnd()*6.28,seen:false});shadowTree(root);return root}
@@ -218,7 +227,7 @@ link("cola",new V(0,-.2,-.08),new V(0,-.7,-.24),.075,.008,macawBlue,p);
 let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.parent=p;a.position.set(s*.13,.13,0);let f=animalSphere("ala",.60,.10,.31,macawBlue,s*.27,-.04,-.03,a);f.rotation.z=s*-.18;wings.push(a)}return {wings}});
 spec("morfo","Mariposa morfo","Morpho helenor","Mariposa asociada a vegetación boscosa; las alas presentan iridiscencia azul.",-4.7,7,1.3,p=>{
 animalSphere("cuerpo",.045,.055,.21,black,0,0,0,p);let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.parent=p;let f=animalSphere("ala anterior",.31,.018,.25,morfo,s*.15,0,.035,a);f.rotation.y=s*.35;animalSphere("ala posterior",.23,.016,.24,morfo,s*.12,0,-.11,a);wings.push(a)}return {wings}});
-let started=false,driving=true,speed=0,heading=0,walkHeading=0,lookYaw=0,lookPitch=0,phase=0,elapsed=0,found=0,quality=mobile?"balanced":"high",joy={x:0,y:0},keys={},holds={},panelOpen=false,selected="female";
+let footSpeed=0;let started=false,driving=true,speed=0,heading=0,walkHeading=0,lookYaw=0,lookPitch=0,phase=0,elapsed=0,found=0,quality=mobile?"balanced":"high",joy={x:0,y:0},keys={},holds={},panelOpen=false,selected="female";
 let focusTarget=null,focusSince=0,focusRelease=0;
 const map=$("map").getContext("2d");let msgTimer;
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(msgTimer);msgTimer=setTimeout(()=>$("toast").classList.remove("show"),2600)}
@@ -234,8 +243,8 @@ function canMove(x,z,r){if(x<-49||x>52||z<-23||z>107||lakeD(x,z)<1.03)return fal
 function enterExit(){
 if(!started||panelOpen)return;clearFocus();
 if(driving){if(Math.abs(speed)>1){toast("Detén la camioneta antes de bajar.");return}let pos=null;for(let s of [-1,1]){let q=car.position.add(new V(Math.cos(heading)*s*1.85,0,-Math.sin(heading)*s*1.85));if(canMove(q.x,q.z,.28)){pos=q;break}}
-if(!pos){toast("No hay espacio seguro para bajar.");return}speed=0;person.position.set(pos.x,surfaceHeight(pos.x,pos.z),pos.z);walkHeading=heading;person.rotation.y=walkHeading;person.setEnabled(true);driving=false;lookYaw=0;lookPitch=0;toast("Explora a pie. Mantén distancia de la fauna.")}
-else {if(V.Distance(person.position,car.position)>3.3){toast("Acércate a la camioneta para subir.");return}person.setEnabled(false);driving=true;speed=0;lookYaw=0;lookPitch=0;toast("Conducción responsable: reduce la velocidad cerca de fauna.")}
+if(!pos){toast("No hay espacio seguro para bajar.");return}speed=0;footSpeed=0;person.position.set(pos.x,surfaceHeight(pos.x,pos.z),pos.z);walkHeading=heading;person.rotation.y=walkHeading;person.setEnabled(true);driving=false;lookYaw=0;lookPitch=0;toast("Explora a pie. Mantén distancia de la fauna.")}
+else {if(V.Distance(person.position,car.position)>3.3){toast("Acércate a la camioneta para subir.");return}person.setEnabled(false);driving=true;speed=0;footSpeed=0;lookYaw=0;lookPitch=0;toast("Conducción responsable: reduce la velocidad cerca de fauna.")}
 inputClear();ui()}
 $("enter").onclick=enterExit;
 // Para fauna voladora, distancia de observación horizontal desde el suelo.
@@ -263,7 +272,7 @@ function observe(){
 $("observe").onclick=observe;
 function panel(kind){clearFocus();panelOpen=true;inputClear();$("panel").hidden=false;let content=$("panelContent");
 if(kind==="book"){content.innerHTML="<h2>Bitácora de biodiversidad</h2><p>"+found+" de 5 especies observadas en esta expedición.</p>"+fauna.map(a=>'<div class="entry '+(a.seen?"":"locked")+'"><div class="dot">'+(a.seen?"✓":"?")+'</div><div><strong>'+(a.seen?a.common:"Especie por descubrir")+'</strong>'+(a.seen?'<em>'+a.sci+'</em><br><small>'+a.desc+'</small>':'<small>Explora los hábitats del escenario.</small>')+'</div></div>').join("")}
-else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="option" data-q="balanced">Fluida</button><button class="option" data-q="high">Alta</button><p><b>Controles</b><br>Joystick o WASD/flechas. Acelera y frena con los pedales. E: subir/bajar. Shift: correr. F: observar. Arrastra sobre la escena para orientar la cámara.</p><button id="resetView" class="option">Centrar cámara</button><button id="restart" class="option">Volver al inicio</button>';function refresh(){content.querySelectorAll("[data-q]").forEach(b=>b.classList.toggle("chosen",b.dataset.q===quality))}refresh();content.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{setQuality(b.dataset.q);refresh()});$("resetView").onclick=()=>{lookYaw=lookPitch=0;close()};$("restart").onclick=()=>{car.position.set(roadX(0),surfaceHeight(roadX(0),0),0);heading=walkHeading=lookYaw=lookPitch=speed=0;car.rotation.y=0;driving=true;person.setEnabled(false);found=0;fauna.forEach(a=>a.seen=false);ui();close();toast("Expedición reiniciada.")}}
+else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="option" data-q="balanced">Fluida</button><button class="option" data-q="high">Alta</button><p><b>Controles</b><br>Joystick o WASD/flechas. Acelera y frena con los pedales. E: subir/bajar. Shift: correr. F: observar. Arrastra sobre la escena para orientar la cámara.</p><button id="resetView" class="option">Centrar cámara</button><button id="restart" class="option">Volver al inicio</button>';function refresh(){content.querySelectorAll("[data-q]").forEach(b=>b.classList.toggle("chosen",b.dataset.q===quality))}refresh();content.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{setQuality(b.dataset.q);refresh()});$("resetView").onclick=()=>{lookYaw=lookPitch=0;close()};$("restart").onclick=()=>{car.position.set(roadX(0),surfaceHeight(roadX(0),0),0);heading=walkHeading=lookYaw=lookPitch=speed=footSpeed=0;car.rotation.y=0;driving=true;person.setEnabled(false);found=0;fauna.forEach(a=>a.seen=false);ui();close();toast("Expedición reiniciada.")}}
 }
 function close(){$("panel").hidden=true;panelOpen=false;inputClear()}
 $("book").onclick=()=>panel("book");$("settings").onclick=()=>panel("settings");$("close").onclick=close;
@@ -299,13 +308,24 @@ car.position.y=surfaceHeight(car.position.x,car.position.z);car.rotation.y=headi
 wheelAngle+=speed*dt/.39;for(let w of rollingWheels){w.n.rotationQuaternion=w.rest.multiply(B.Quaternion.RotationAxis(V.Up(),w.front?steer*.34:0)).multiply(B.Quaternion.RotationAxis(V.Right(),wheelAngle));}
 $("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
 if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
-}else{let len=Math.min(1,Math.hypot(steer,forward));let gait=run?4.5:2.15;
-if(len>.08){if(focusTarget){let q=focusPoint(focusTarget).subtract(person.position);lookYaw=Math.atan2(q.x,q.z)-walkHeading;clearFocus()}let wanted=walkHeading; // movement relative to the camera, without forward-feedback rotation
-let view=walkHeading+lookYaw;
-if(Math.abs(steer)>.07||forward<0){wanted=view+Math.atan2(steer,forward);let old=walkHeading;walkHeading=angleLerp(walkHeading,wanted,dt*7);lookYaw+=old-walkHeading;}else {walkHeading=angleLerp(walkHeading,view,dt*7);lookYaw*=Math.exp(-dt*2)}
-let x=person.position.x+Math.sin(wanted)*len*gait*dt,z=person.position.z+Math.cos(wanted)*len*gait*dt;if(Math.hypot(x-car.position.x,z-car.position.z)>1.3)movePosition(person.position,x,z,.28);phase+=dt*(run?12:8)*len;
-}else phase+=dt*1.2;
-person.position.y=surfaceHeight(person.position.x,person.position.z)+.017;animateDetailedAvatar(len>.08,run);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
+}else{
+ let len=Math.min(1,Math.hypot(steer,forward)),gait=run?3.45:1.62;
+ let desiredSpeed=len>.08?gait*len:0;
+ footSpeed=lerp(footSpeed,desiredSpeed,1-Math.exp(-dt*(desiredSpeed>footSpeed?9:13)));
+ if(footSpeed<.05)footSpeed=0;
+ if(len>.08){
+  if(focusTarget){let q=focusPoint(focusTarget).subtract(person.position);lookYaw=Math.atan2(q.x,q.z)-walkHeading;clearFocus()}
+  let view=walkHeading+lookYaw,wanted=view+Math.atan2(steer,forward);
+  let old=walkHeading;walkHeading=angleLerp(walkHeading,wanted,Math.min(1,dt*(run?8:10)));
+  if(Math.abs(steer)>.07||forward<0)lookYaw+=old-walkHeading;else lookYaw*=Math.exp(-dt*3);
+ }
+ let px=person.position.x,pz=person.position.z;
+ if(footSpeed>.05){let x=px+Math.sin(walkHeading)*footSpeed*dt,z=pz+Math.cos(walkHeading)*footSpeed*dt;if(Math.hypot(x-car.position.x,z-car.position.z)>1.3)movePosition(person.position,x,z,.28)}
+ let actual=Math.hypot(person.position.x-px,person.position.z-pz)/Math.max(dt,.001);
+ person.position.y=surfaceHeight(person.position.x,person.position.z)+.017;
+ person.rotation.y=walkHeading;
+ animateDetailedAvatar(actual>.12,!!run&&actual>1.75,actual,dt);
+
 }}
 let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?7.8:4.3,height=driving?3.35:2.30;
 let desired=subject.position.add(new V(-Math.sin(angle)*dist,height+lookPitch*dist,-Math.cos(angle)*dist));
