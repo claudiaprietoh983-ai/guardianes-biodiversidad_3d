@@ -7,9 +7,9 @@ try{
 if(!window.BABYLON||!BABYLON.Engine.isSupported())throw Error("WebGL no disponible");
 const B=BABYLON,V=B.Vector3,C=B.Color3, mobile=matchMedia("(pointer:coarse)").matches;
 const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,adaptToDeviceRatio:false,antialias:true});
-engine.setHardwareScalingLevel(mobile?1.35:1);
+engine.setHardwareScalingLevel(mobile?1.05:1);
 const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.72,.83,.88,1);scene.ambientColor=new C(.62,.67,.56);
-scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new C(.68,.79,.74);scene.fogDensity=.006;
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new C(.68,.79,.74);scene.fogDensity=.008;
 const camera=new B.FreeCamera("follow",new V(-7,4,-12),scene);camera.minZ=.12;camera.maxZ=200;camera.fov=.89;camera.inputs.clear();
 const sun=new B.DirectionalLight("sol",new V(-.55,-1,.42),scene);sun.position=new V(36,48,-25);sun.intensity=2.25;sun.diffuse=new C(1,.94,.78);
 const ambient=new B.HemisphericLight("cielo",new V(0,1,0),scene);ambient.diffuse=new C(.75,.88,1);ambient.groundColor=new C(.42,.39,.27);ambient.intensity=1.12;
@@ -23,8 +23,8 @@ function grain(ctx,s,base,palette,num,lo,hi){ctx.fillStyle=base;ctx.fillRect(0,0
 const dirt=mat("tierra húmeda","#d9c1a4");dirt.diffuseTexture=tex("detalle de suelo",(c,s)=>{grain(c,s,"#92765a",["#493e29","#bfa07a","#d9ba8e","#6c523b","#887b4e"],26000,.3,4);for(let i=0;i<100;i++){c.strokeStyle=pick(["#5f472c","#b38b56","#74563c"]);c.lineWidth=range(.5,2);let x=rnd()*s,y=rnd()*s;c.beginPath();c.moveTo(x,y);c.lineTo(x+range(-10,10),y+range(3,17));c.stroke()}},1);
 const groundMat=mat("hojarasca","#ffffff");groundMat.diffuseTexture=tex("hojarasca",(c,s)=>{grain(c,s,"#62663b",["#333c20","#6e7741","#9b8751","#b39b5c","#4b4c28","#505f2c"],20000,.5,5)},32);
 // Superficies fotográficas CC0 (Poly Haven).
-function surface(file,u,v){let t=new B.Texture(file,scene);t.uScale=u;t.vScale=v;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=4;return t}
-groundMat.diffuseTexture=surface("suelo-bosque-color.jpg",84,105);groundMat.bumpTexture=surface("suelo-bosque-normal.jpg",84,105);groundMat.bumpTexture.level=.35;groundMat.diffuseColor=new C(.94,.97,.86);
+function surface(file,u,v){let t=new B.Texture(file,scene);t.uScale=u;t.vScale=v;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t}
+groundMat.diffuseTexture=surface("suelo-bosque-color.jpg",84,105);groundMat.bumpTexture=surface("suelo-bosque-normal.jpg",84,105);groundMat.bumpTexture.level=.35;groundMat.diffuseColor=new C(.84,.91,.78);
 dirt.diffuseTexture=surface("suelo-via-color.jpg",4,5.2);dirt.bumpTexture=surface("suelo-via-normal.jpg",4,5.2);dirt.bumpTexture.level=.42;dirt.diffuseColor=new C(.97,.92,.82);
 const bark=mat("corteza","#b1a088");bark.diffuseTexture=tex("corteza",(c,s)=>{c.fillStyle="#53402b";c.fillRect(0,0,s,s);for(let i=0;i<650;i++){let x=rnd()*s,y=rnd()*s;c.strokeStyle=pick(["#2f291d","#6b5437","#8e714b","#4c3928","#74784b"]);c.lineWidth=range(1,5);c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+range(-6,6),y+30,x+range(-7,7),y+65,x+range(-5,5),y+range(70,180));c.stroke()}},2);
 const white=mat("blanco carrocería","#f5f5eb",.48),dark=mat("plástico","#242a28",.12),rubber=mat("caucho","#151915"),tread=mat("caucho relieve","#252924"),metal=mat("aluminio","#9ca9a4",.5),glass=mat("vidrio polarizado","#24434a",.65),red=mat("pilotos","#9d2520",.36),light=mat("faros","#fff4cc",.5),blue=mat("overol","#122b52",.12),lime=mat("bandas","#bcf035",.1),skin=mat("piel","#b9855d",.06),hair=mat("cabello","#4e3423"),highlight=mat("visos","#a98148"),pack=mat("mochila","#4a4d39");
@@ -61,14 +61,14 @@ const highMeshes=[],lowMeshes=[],fernMeshes=[],grassMeshes=[],broadMeshes=[];
 let vegetationReady=false,vegLast=-10;
 function placeTree(x,z,height,width){if(lakeD(x,z)<1.15||Math.abs(x-roadX(z))<5.6)return;if(treePositions.some(t=>Math.hypot(t.x-x,t.z-z)<3.1))return;let yaw=range(-Math.PI,Math.PI);treePositions.push({x,z,y:h(x,z)-.06,sx:width,sy:height/3.4,sz:width*range(.88,1.12),yaw});obstacles.push({x,z,r:clamp(width*.63,.75,1.45)})}
 for(let z=-13;z<112;z+=range(6.1,9.5)){for(let sign of [-1,1]){let zz=z+range(-2.8,2.8),xx=roadX(zz)+sign*range(5.9,10.6);placeTree(xx,zz,range(7.2,13.4),range(1.4,2.25))}}
-for(let i=0;i<165;i++){let x=range(-51,59),z=range(-32,130);if(Math.abs(x-roadX(z))<9.0)continue;placeTree(x,z,range(5.1,13.9),range(1.1,2.35))}
+for(let i=0;i<270;i++){let x=range(-51,59),z=range(-32,130);if(Math.abs(x-roadX(z))<9.0)continue;placeTree(x,z,range(5.1,13.9),range(1.1,2.35))}
 for(let i=0;i<160;i++){let z=range(-14,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*range(3.4,14);if(lakeD(x,z)>1.01)fernPositions.push({x,z,y:h(x,z),sx:range(1.1,2.2),sy:range(1.1,2.1),sz:range(1.1,2.2),yaw:range(-3.14,3.14)})}
 for(let i=0;i<145;i++){let a=rnd()*Math.PI*2,r=shoreRadius(a)*range(1.01,1.15),x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;if(Math.abs(x-roadX(z))<3.25)continue;fernPositions.push({x,z,y:h(x,z),sx:range(.9,1.8),sy:range(.9,1.7),sz:range(.9,1.8),yaw:range(-3.14,3.14)})}
-for(let i=0;i<950;i++){let z=range(-24,122),x=roadX(z)+(rnd()<.5?-1:1)*range(3.25,38);if(lakeD(x,z)<1.0)continue;let scale=range(1.7,4.2);grassPositions.push({x,z,y:h(x,z),sx:scale,sy:scale*range(.85,1.3),sz:scale,yaw:range(-3.14,3.14)})}
+for(let i=0;i<1600;i++){let z=range(-24,122),x=roadX(z)+(rnd()<.5?-1:1)*range(3.25,38);if(lakeD(x,z)<1.0)continue;let scale=range(1.7,4.2);grassPositions.push({x,z,y:h(x,z),sx:scale,sy:scale*range(.85,1.3),sz:scale,yaw:range(-3.14,3.14)})}
 // Herbáceas de hoja ancha, grupos de diferentes alturas en bordes y claros.
-for(let i=0;i<240;i++){let z=range(-15,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*range(3.25,10.7);if(lakeD(x,z)>1.03){let size=range(.55,1.35);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size*range(.75,1.25),sz:size,yaw:range(-3.14,3.14)})}}
+for(let i=0;i<360;i++){let z=range(-15,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*range(3.25,10.7);if(lakeD(x,z)>1.03){let size=range(.55,1.35);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size*range(.75,1.25),sz:size,yaw:range(-3.14,3.14)})}}
 for(let i=0;i<130;i++){let a=rnd()*Math.PI*2,r=shoreRadius(a)*range(1.02,1.17),x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;if(Math.abs(x-roadX(z))<3.2)continue;let size=range(.5,1.2);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}
-for(let i=0;i<500;i++){let z=range(-14,114),x=roadX(z)+(rnd()<.5?-1:1)*range(3.15,6.1);if(lakeD(x,z)>1.0){let size=range(1.1,3.2);grassPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}}
+for(let i=0;i<650;i++){let z=range(-14,114),x=roadX(z)+(rnd()<.5?-1:1)*range(3.15,6.1);if(lakeD(x,z)>1.0){let size=range(1.1,3.2);grassPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}}
 function instMat(p){return B.Matrix.Compose(new V(p.sx,p.sy,p.sz),B.Quaternion.RotationAxis(V.Up(),p.yaw),new V(p.x,p.y,p.z))}
 function applyInstances(meshes,placements){
  let buffer=new Float32Array(placements.length*16);placements.forEach((p,i)=>instMat(p).copyToArray(buffer,i*16));
@@ -144,6 +144,60 @@ cyl("pantalón",.085,.07,.40,blue,new V(0,-.20,0),knee);cyl("banda pierna alta",
 limbs.push({arm,elbow,leg,knee,s})}
 for(let s of [-1,1])box("banda pecho",.13,.079,.024,lime,new V(s*.128,.43,.142),torso);
 shadowTree(person);person.setEnabled(false);
+// Modelos anatómicos riggeados y camioneta de carrocería detallada, adaptados de Tevy (CC0).
+const oldCarMeshes=car.getChildMeshes(),oldPersonMeshes=person.getChildMeshes();
+let detailedCar=null, avatarModels={}, rollingWheels=[],wheelAngle=0;
+function hidePlaceholder(meshes){for(const m of meshes){m.setEnabled(false);shadows.removeShadowCaster(m,false)}}
+function hardhat(root,head,height,isFemale){
+ const group=new B.TransformNode("EPP casco industrial",scene);
+ // The glTF skeleton is in metres. Position in model-world space before binding to head.
+ const brimY=height-.047, z=.009;
+ const rim=cyl("visera casco",.136,.138,.017,white,new V(0,brimY,z+.021),group,40);rim.scaling.z=1.23;
+ const shell=sphere("carcasa casco",.263,.176,.298,white,new V(0,brimY+.047,z),group,32);
+ const ridge=sphere("nervadura casco",.045,.022,.24,white,new V(0,brimY+.133,z),group,20);
+ if(isFemale){
+  let ponyModel=sphere("cabello recogido",.086,.24,.096,hair,new V(0,height-.200,-.118),group,22);
+  ponyModel.rotation.x=-.25;
+  let streak=sphere("reflejos del cabello",.022,.19,.038,highlight,new V(.027,height-.205,-.15),group,18);streak.rotation.x=-.25;
+ }
+ group.computeWorldMatrix(true);head.computeWorldMatrix(true);group.setParent(head);
+ shadowTree(group);group.getChildMeshes().forEach(m=>m.receiveShadows=true);
+}
+async function loadDetailedModels(){
+ const load=async(file,parent)=>{
+  let r=await B.SceneLoader.ImportMeshAsync("","./",file,scene);
+  let root=r.meshes[0];root.parent=parent;
+  r.meshes.forEach(m=>{m.isPickable=false;if(m.getTotalVertices()>0){m.receiveShadows=true;shadows.addShadowCaster(m,false)}});
+  for(const m of r.meshes){let mat=m.material;if(mat instanceof B.PBRMaterial){mat.directIntensity=1.15;mat.environmentIntensity=.65;for(let t of mat.getActiveTextures())t.anisotropicFilteringLevel=8;}}
+  return {r,root};
+ };
+ let truck=await load("camioneta05.glb",car);detailedCar=truck.root;
+ // glTF is +Z forward, preserved by the loader's reflection.
+ for(let n of [...truck.r.transformNodes,...truck.r.meshes])if(/^wheel_(FL|FR|RL|RR)$/.test(n.name)){
+  let rest=n.rotationQuaternion?.clone()||B.Quaternion.FromEulerVector(n.rotation);rollingWheels.push({n,rest,front:n.name.includes("_F")});
+ }
+ hidePlaceholder(oldCarMeshes);
+ // Parent is temporarily enabled so the linked head transform can be evaluated in the bind pose.
+ person.setEnabled(true);
+ for(let [gender,file,height] of [["female","guardiana05.glb",1.7024],["male","guardian05.glb",1.7847]]){
+  let data=await load(file,person),{r,root}=data;
+  r.animationGroups.forEach(a=>a.stop());
+  const head=[...r.transformNodes,...r.meshes].find(n=>n.name==="head");
+  root.computeWorldMatrix(true);if(head)hardhat(root,head,height,gender==="female");
+  avatarModels[gender]={root,groups:r.animationGroups,current:null};
+  root.setEnabled(false);
+ }
+ hidePlaceholder(oldPersonMeshes);person.setEnabled(false);
+}
+function selectDetailedAvatar(gender){
+ for(let [k,a] of Object.entries(avatarModels)){a.root.setEnabled(k===gender);a.groups.forEach(g=>g.stop());a.current=null}
+}
+function animateDetailedAvatar(moving,running){
+ let a=avatarModels[selected];if(!a)return;let name=moving?"walk":"idle",rate=moving?(running?2.25:1.18):1;
+ if(a.current!==name){a.groups.forEach(g=>g.stop());let group=a.groups.find(g=>g.name===name);if(group){group.start(true,rate);a.current=name}}
+ let group=a.groups.find(g=>g.name===name);if(group)group.speedRatio=rate;
+}
+
 // Fauna silvestre estilizada, articulada y ubicada por hábitat.
 const fauna=[],brown=mat("pelaje chigüiro","#8a6748"),brownDark=mat("pelaje oscuro","#593e2c"),eye=mat("ojos","#161a15"),feather=mat("plumas blancas","#f1eee0"),beak=mat("pico","#e6a43f"),iguanaM=mat("escamas","#4d8239"),iguanaDark=mat("cresta","#31582d"),macawBlue=mat("azul guacamaya","#136aa0"),macawGold=mat("amarillo guacamaya","#eeb42b"),black=mat("negro fauna","#282a22"),morfo=mat("alas iridiscentes","#287dc3",.2);morfo.backFaceCulling=false;
 function spec(id,common,sci,desc,x,z,radius,build){let root=new B.TransformNode(id,scene);root.position.set(x,h(x,z),z);let parts=build(root);fauna.push({id,common,sci,desc,root,x,z,radius,parts,phase:rnd()*6.28,seen:false});shadowTree(root);return root}
@@ -213,7 +267,7 @@ else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="o
 }
 function close(){$("panel").hidden=true;panelOpen=false;inputClear()}
 $("book").onclick=()=>panel("book");$("settings").onclick=()=>panel("settings");$("close").onclick=close;
-function setQuality(q){quality=q;engine.setHardwareScalingLevel(q==="high"?1:1.65);shadows.filteringQuality=q==="high"?B.ShadowGenerator.QUALITY_MEDIUM:B.ShadowGenerator.QUALITY_LOW;refreshVegetation(true);engine.resize()}
+function setQuality(q){quality=q;engine.setHardwareScalingLevel(q==="high"?.85:1.10);shadows.filteringQuality=q==="high"?B.ShadowGenerator.QUALITY_MEDIUM:B.ShadowGenerator.QUALITY_LOW;refreshVegetation(true);engine.resize()}
 window.addEventListener("keydown",e=>{if(!started)return;let k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==="e")enterExit();if(k==="f")observe();if(k==="b")panel("book");if(k==="escape"){if(panelOpen)close();else {clearFocus();lookYaw=lookPitch=0}}});window.addEventListener("keyup",e=>delete keys[e.key.toLowerCase()]);window.addEventListener("blur",inputClear);document.addEventListener("visibilitychange",inputClear);
 function getControls(){let steer=clamp(joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),-1,1),forward=clamp(-joy.y+(keys.w||keys.arrowup||holds.gas?1:0)-(keys.s||keys.arrowdown||holds.brake?1:0),-1,1);return {steer,forward,run:keys.shift||holds.run}}
 const angleLerp=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
@@ -242,6 +296,7 @@ let onRoad=Math.abs(x-roadX(z))<3.3;
 if(!onRoad)speed*=Math.exp(-dt*.9);
 if(!movePosition(car.position,x,z,1.35)){speed*=.12}
 car.position.y=surfaceHeight(car.position.x,car.position.z);car.rotation.y=heading;wheels.forEach(w=>{w.spin.rotation.x+=speed*dt/.46;if(w.front)w.pivot.rotation.y=steer*.36});
+wheelAngle+=speed*dt/.39;for(let w of rollingWheels){w.n.rotationQuaternion=w.rest.multiply(B.Quaternion.RotationAxis(V.Up(),w.front?steer*.34:0)).multiply(B.Quaternion.RotationAxis(V.Right(),wheelAngle));}
 $("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
 if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
 }else{let len=Math.min(1,Math.hypot(steer,forward));let gait=run?4.5:2.15;
@@ -250,7 +305,7 @@ let view=walkHeading+lookYaw;
 if(Math.abs(steer)>.07||forward<0){wanted=view+Math.atan2(steer,forward);let old=walkHeading;walkHeading=angleLerp(walkHeading,wanted,dt*7);lookYaw+=old-walkHeading;}else {walkHeading=angleLerp(walkHeading,view,dt*7);lookYaw*=Math.exp(-dt*2)}
 let x=person.position.x+Math.sin(wanted)*len*gait*dt,z=person.position.z+Math.cos(wanted)*len*gait*dt;if(Math.hypot(x-car.position.x,z-car.position.z)>1.3)movePosition(person.position,x,z,.28);phase+=dt*(run?12:8)*len;
 }else phase+=dt*1.2;
-person.position.y=surfaceHeight(person.position.x,person.position.z)+.017+(len>.08?Math.abs(Math.sin(phase))*.035:0);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
+person.position.y=surfaceHeight(person.position.x,person.position.z)+.017;animateDetailedAvatar(len>.08,run);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
 }}
 let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?7.8:4.3,height=driving?3.35:2.30;
 let desired=subject.position.add(new V(-Math.sin(angle)*dist,height+lookPitch*dist,-Math.cos(angle)*dist));
@@ -276,10 +331,10 @@ if(t-lastMap>.16){minimap();lastMap=t;if(!driving&&started){let target=available
 }
 function orientation(){$("portrait").hidden=!(mobile&&innerHeight>innerWidth);engine.resize()}
 window.addEventListener("resize",orientation);orientation();setQuality(quality);
-$("start").textContent="Cargando bosque y texturas…";await loadVegetation();
-$("start").onclick=async()=>{selected=document.querySelector('input[name="avatar"]:checked').value;pony.setEnabled(selected==="female");started=true;$("intro").hidden=true;$("hud").hidden=false;ui();if(mobile){try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.("landscape")}catch{}}toast("Conduce por la vía. Detente para bajar con E o el botón.");orientation()};
+$("start").textContent="Cargando bosque y modelos 3D…";await loadVegetation();await loadDetailedModels();
+$("start").onclick=async()=>{selected=document.querySelector('input[name="avatar"]:checked').value;pony.setEnabled(selected==="female");selectDetailedAvatar(selected);started=true;$("intro").hidden=true;$("hud").hidden=false;ui();if(mobile){try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.("landscape")}catch{}}toast("Conduce por la vía. Detente para bajar con E o el botón.");orientation()};
 engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000||.016);update(dt);scene.render()});
 await Promise.race([scene.whenReadyAsync(),new Promise(resolve=>setTimeout(resolve,3500))]);$("start").disabled=false;$("start").textContent="Iniciar expedición";
-window.__guardianes={engine,scene,car,person,fauna,roadMesh,water,get focus(){return focusTarget?.id||null},get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length}},get state(){return {started,driving,found,speed,quality}}};
+window.__guardianes={engine,scene,car,person,fauna,roadMesh,water,avatarModels,rollingWheels,get focus(){return focusTarget?.id||null},get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length}},get state(){return {started,driving,found,speed,quality}}};
 }catch(e){fail(e)}
 })();
