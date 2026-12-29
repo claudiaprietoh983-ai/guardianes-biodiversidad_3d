@@ -40,13 +40,16 @@ const lake={x:25,z:34,rx:16,rz:26};
 function shoreRadius(a){return 1+.075*Math.sin(3*a+.6)+.047*Math.cos(5*a-.4)+.023*Math.sin(8*a)}
 function lakeD(x,z){let xx=(x-lake.x)/lake.rx,zz=(z-lake.z)/lake.rz;return Math.hypot(xx,zz)/shoreRadius(Math.atan2(zz,xx))}
 function h(x,z){let wav=.42*Math.sin(x*.105)*Math.sin(z*.08)+.19*Math.sin(z*.16+x*.08)+.11*Math.sin(x*.27+z*.21);let d=lakeD(x,z);return wav*(1-.8*Math.exp(-Math.pow((x-roadX(z))/5,2)))-Math.max(0,1.15-d)*1.8+.05}
+function surfaceHeight(x,z){return h(x,z)+(Math.abs(x-roadX(z))<3.1?.075:0)}
 const ground=B.MeshBuilder.CreateGround("terreno",{width:170,height:210,subdivisions:115},scene);ground.position.z=45;let gp=ground.getVerticesData(B.VertexBuffer.PositionKind), uv=ground.getVerticesData(B.VertexBuffer.UVKind);for(let i=0;i<gp.length;i+=3)gp[i+1]=h(gp[i],gp[i+2]+45);ground.setVerticesData(B.VertexBuffer.PositionKind,gp);let gn=[];B.VertexData.ComputeNormals(gp,ground.getIndices(),gn);ground.setVerticesData(B.VertexBuffer.NormalKind,gn);ground.material=groundMat;ground.receiveShadows=true;
-function ribbon(n,half,m,y,offset=0){let pos=[],idx=[],uvs=[];for(let i=0;i<=210;i++){let z=-50+i*.73,x=roadX(z)+offset;for(let j=0;j<=6;j++){let xx=x+(j/3-1)*half;pos.push(xx,h(xx,z)+y,z);uvs.push(j/6,z/8)}if(i<210)for(let j=0;j<6;j++){let a=i*7+j,b=a+7;idx.push(a,b,a+1,a+1,b,b+1)}}let mesh=new B.Mesh(n,scene),vd=new B.VertexData();vd.positions=pos;vd.indices=idx;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(pos,idx,vd.normals);vd.applyToMesh(mesh);mesh.material=m;mesh.receiveShadows=true;return mesh}
-ribbon("vía destapada",3.1,dirt,.025);
-let track=mat("huella","#8d7458");track.diffuseTexture=dirt.diffuseTexture;track.alpha=.33;ribbon("huella derecha",.38,track,.041,.94);ribbon("huella izquierda",.38,track,.041,-.94);
+function ribbon(n,half,m,y,offset=0){let pos=[],idx=[],uvs=[];for(let i=0;i<=210;i++){let z=-50+i*.73,x=roadX(z)+offset;for(let j=0;j<=6;j++){let xx=x+(j/3-1)*half;pos.push(xx,h(xx,z)+y,z);uvs.push(j/6,z/8)}if(i<210)for(let j=0;j<6;j++){let a=i*7+j,b=a+7;idx.push(a,a+1,b,a+1,b+1,b)}}let mesh=new B.Mesh(n,scene),vd=new B.VertexData();vd.positions=pos;vd.indices=idx;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(pos,idx,vd.normals);vd.applyToMesh(mesh);mesh.material=m;mesh.receiveShadows=true;return mesh}
+dirt.backFaceCulling=false;
+const roadMesh=ribbon("vía destapada",3.1,dirt,.075);
+let track=mat("huella","#8d7458");track.diffuseTexture=dirt.diffuseTexture;track.alpha=.27;track.backFaceCulling=false;ribbon("huella derecha",.38,track,.085,.94);ribbon("huella izquierda",.38,track,.085,-.94);
 // Ciénaga de borde irregular; superficie animada, color profundo y pequeños reflejos de cielo.
-const waterMat=mat("agua","#577565",.66);waterMat.diffuseTexture=tex("ondas",(c,s)=>{let g=c.createLinearGradient(0,0,s,s);g.addColorStop(0,"#7f9c8e");g.addColorStop(.5,"#506c60");g.addColorStop(1,"#8aa59a");c.fillStyle=g;c.fillRect(0,0,s,s);for(let i=0;i<2300;i++){c.strokeStyle=pick(["#9eb4a6","#b6c9bd","#415b51","#69877d"]);c.globalAlpha=range(.05,.26);c.lineWidth=range(.3,1.3);let x=rnd()*s,y=rnd()*s;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+range(3,16),y+range(-2,2),x+range(15,55),y+range(-1,1));c.stroke()}c.globalAlpha=1},6);waterMat.alpha=.94;waterMat.emissiveColor=new C(.055,.095,.08);waterMat.specularPower=120;
-let wp=[lake.x,-.40,lake.z],wi=[],wu=[.5,.5];for(let j=0;j<=128;j++){let a=j/128*Math.PI*2,r=shoreRadius(a);wp.push(lake.x+Math.cos(a)*lake.rx*r,-.40,lake.z+Math.sin(a)*lake.rz*r);wu.push(.5+Math.cos(a)*r*.5,.5+Math.sin(a)*r*.5);if(j<128)wi.push(0,j+2,j+1)}
+const waterMat=mat("agua","#577565",.66);waterMat.diffuseTexture=tex("ondas",(c,s)=>{let g=c.createLinearGradient(0,0,s,s);g.addColorStop(0,"#7f9c8e");g.addColorStop(.5,"#506c60");g.addColorStop(1,"#8aa59a");c.fillStyle=g;c.fillRect(0,0,s,s);for(let i=0;i<2300;i++){c.strokeStyle=pick(["#9eb4a6","#b6c9bd","#415b51","#69877d"]);c.globalAlpha=range(.05,.26);c.lineWidth=range(.3,1.3);let x=rnd()*s,y=rnd()*s;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+range(3,16),y+range(-2,2),x+range(15,55),y+range(-1,1));c.stroke()}c.globalAlpha=1},6);waterMat.backFaceCulling=false;waterMat.alpha=.99;waterMat.emissiveColor=new C(.065,.13,.105);waterMat.specularPower=120;
+const waterHeight=-.25;
+let wp=[lake.x,waterHeight,lake.z],wi=[],wu=[.5,.5];for(let j=0;j<=128;j++){let a=j/128*Math.PI*2,r=shoreRadius(a);wp.push(lake.x+Math.cos(a)*lake.rx*r,waterHeight,lake.z+Math.sin(a)*lake.rz*r);wu.push(.5+Math.cos(a)*r*.5,.5+Math.sin(a)*r*.5);if(j<128)wi.push(0,j+1,j+2)}
 const water=new B.Mesh("ciénaga",scene),wv=new B.VertexData();wv.positions=wp;wv.indices=wi;wv.uvs=wu;wv.normals=[];B.VertexData.ComputeNormals(wp,wi,wv.normals);wv.applyToMesh(water);water.material=waterMat;water.receiveShadows=true;
 // Cielo en gradiente, sin dependencias externas.
 const sky=B.MeshBuilder.CreateSphere("cielo",{diameter:350,segments:16},scene),skyM=new B.StandardMaterial("cielo",scene);
@@ -91,16 +94,17 @@ async function loadVegetation(){
 function refreshVegetation(force=false){
  if(!vegetationReady||(!force&&elapsed-vegLast<.75))return;vegLast=elapsed;
  let p=driving?car.position:person.position,D=t=>Math.hypot(p.x-t.x,p.z-t.z),nearRadius=quality==="high"?25:16;
+ let clear=t=>!fauna.some(a=>a.id!=="guacamaya"&&Math.hypot(t.x-a.x,t.z-a.z)<a.radius+0.65);
  let near=[],far=[];
  for(let t of treePositions){let d=D(t);if(d<nearRadius)near.push(t);else if(d<(quality==="high"?95:72))far.push(t)}
  applyInstances(highMeshes,near);applyInstances(lowMeshes,far);
- applyInstances(fernMeshes,fernPositions.filter(t=>D(t)<(quality==="high"?45:30)));
+ applyInstances(fernMeshes,fernPositions.filter(t=>clear(t)&&D(t)<(quality==="high"?45:30)));
  applyInstances(grassMeshes,grassPositions.filter(t=>D(t)<(quality==="high"?35:21)));
- applyInstances(broadMeshes,broadPositions.filter(t=>D(t)<(quality==="high"?42:30)));
+ applyInstances(broadMeshes,broadPositions.filter(t=>clear(t)&&D(t)<(quality==="high"?42:30)));
 }
 let rocks=[];for(let j=0;j<115;j++){let z=range(-15,100),x=roadX(z)+(rnd()<.5?-1:1)*range(2.6,9);if(lakeD(x,z)<1)continue;let r=range(.08,.38),a=B.MeshBuilder.CreateIcoSphere("piedra",{radius:r,subdivisions:1},scene);a.position.set(x,h(x,z)+r*.25,z);a.scaling.set(range(.8,1.5),.65,range(.7,1.2));a.rotation.y=rnd()*6;a.material=stone;rocks.push(a)}B.Mesh.MergeMeshes(rocks,true,true)?.setEnabled(true);
 // Vehículo personalizado doble cabina, platón, faros, espejos y llantas con relieve.
-const car=new B.TransformNode("camioneta",scene);car.position.set(roadX(0),h(roadX(0),0),0);
+const car=new B.TransformNode("camioneta",scene);car.position.set(roadX(0),surfaceHeight(roadX(0),0),0);
 function cb(n,w,h,d,m,x,y,z){return box(n,w,h,d,m,new V(x,y,z),car)}
 function loft(n,rows,m,parent){let p=[],idx=[];for(let [z,w,b,t] of rows){p.push(-w,b,z,w,b,z,w,t,z,-w,t,z)}for(let i=0;i<rows.length-1;i++)for(let j=0;j<4;j++){let a=i*4+j,b=i*4+(j+1)%4;idx.push(a,b,a+4,b,b+4,a+4)}idx.push(0,3,2,0,2,1);let k=(rows.length-1)*4;idx.push(k,k+1,k+2,k,k+2,k+3);let mesh=new B.Mesh(n,scene),d=new B.VertexData();d.positions=p;d.indices=idx;d.normals=[];B.VertexData.ComputeNormals(p,idx,d.normals);d.applyToMesh(mesh);mesh.material=m;mesh.parent=parent;return mesh}
 loft("carrocería", [[-2.4,.91,.54,1.12],[-2.23,1,.46,1.19],[1.96,.98,.46,1.24],[2.38,.85,.55,1.17]],white,car);
@@ -161,6 +165,7 @@ let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.paren
 spec("morfo","Mariposa morfo","Morpho helenor","Mariposa asociada a vegetación boscosa; las alas presentan iridiscencia azul.",-4.7,7,1.3,p=>{
 animalSphere("cuerpo",.045,.055,.21,black,0,0,0,p);let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.parent=p;let f=animalSphere("ala anterior",.31,.018,.25,morfo,s*.15,0,.035,a);f.rotation.y=s*.35;animalSphere("ala posterior",.23,.016,.24,morfo,s*.12,0,-.11,a);wings.push(a)}return {wings}});
 let started=false,driving=true,speed=0,heading=0,walkHeading=0,lookYaw=0,lookPitch=0,phase=0,elapsed=0,found=0,quality=mobile?"balanced":"high",joy={x:0,y:0},keys={},holds={},panelOpen=false,selected="female";
+let focusTarget=null,focusSince=0,focusRelease=0;
 const map=$("map").getContext("2d");let msgTimer;
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(msgTimer);msgTimer=setTimeout(()=>$("toast").classList.remove("show"),2600)}
 function inputClear(){keys={};holds={};joy={x:0,y:0};$("knob").style.transform="translate(-50%,-50%)";document.querySelectorAll(".active").forEach(a=>a.classList.remove("active"))}
@@ -168,13 +173,14 @@ function down(id,key){let el=$(id);el.addEventListener("pointerdown",e=>{e.preve
 down("gas","gas");down("brake","brake");down("run","run");
 let joyId=null;function joyUpdate(e){let r=$("joystick").getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};$("knob").style.transform="translate(calc(-50% + "+(joy.x*r.width*.33)+"px),calc(-50% + "+(joy.y*r.height*.33)+"px))"}
 $("joystick").addEventListener("pointerdown",e=>{joyId=e.pointerId;$("joystick").setPointerCapture(joyId);joyUpdate(e)});$("joystick").addEventListener("pointermove",e=>{if(e.pointerId===joyId)joyUpdate(e)});for(let k of ["pointerup","pointercancel","lostpointercapture"])$("joystick").addEventListener(k,e=>{if(e.pointerId===joyId){joyId=null;joy={x:0,y:0};$("knob").style.transform="translate(-50%,-50%)"}});
-let drag=null;canvas.addEventListener("pointerdown",e=>{if(!started||panelOpen)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(drag?.id===e.pointerId){lookYaw-=(e.clientX-drag.x)*.006;lookPitch=clamp(lookPitch+(e.clientY-drag.y)*.005,-.32,.42);drag.x=e.clientX;drag.y=e.clientY}});for(let k of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(k,()=>drag=null);
+let drag=null;canvas.addEventListener("pointerdown",e=>{if(!started||panelOpen)return;clearFocus();drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(drag?.id===e.pointerId){lookYaw-=(e.clientX-drag.x)*.006;lookPitch=clamp(lookPitch+(e.clientY-drag.y)*.005,-.32,.42);drag.x=e.clientX;drag.y=e.clientY}});for(let k of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(k,()=>drag=null);
+function clearFocus(){focusTarget=null;focusRelease=0;$("focusGuide").hidden=true;$("observe").innerHTML="◎<span>Observar</span>"}
 function ui(){ $("mode").textContent=driving?"CONDUCCIÓN":"EXPLORACIÓN A PIE";$("pedals").hidden=!driving;$("run").hidden=driving;$("observe").hidden=driving;$("speed").hidden=!driving;$("enter").innerHTML=driving?"↥<span>Bajar</span>":"↧<span>Subir</span>";$("objective").textContent=driving?"Recorre la vía y estaciónate para explorar":found===5?"¡Bitácora completa! Sigue explorando":"Acércate a la fauna y pulsa Observar";$("count").textContent=found+"/5";$("bar").style.width=found*20+"%"}
 function canMove(x,z,r){if(x<-49||x>52||z<-23||z>107||lakeD(x,z)<1.03)return false;return !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+r)}
 function enterExit(){
-if(!started||panelOpen)return;
+if(!started||panelOpen)return;clearFocus();
 if(driving){if(Math.abs(speed)>1){toast("Detén la camioneta antes de bajar.");return}let pos=null;for(let s of [-1,1]){let q=car.position.add(new V(Math.cos(heading)*s*1.85,0,-Math.sin(heading)*s*1.85));if(canMove(q.x,q.z,.28)){pos=q;break}}
-if(!pos){toast("No hay espacio seguro para bajar.");return}speed=0;person.position.set(pos.x,h(pos.x,pos.z),pos.z);walkHeading=heading;person.rotation.y=walkHeading;person.setEnabled(true);driving=false;lookYaw=0;lookPitch=0;toast("Explora a pie. Mantén distancia de la fauna.")}
+if(!pos){toast("No hay espacio seguro para bajar.");return}speed=0;person.position.set(pos.x,surfaceHeight(pos.x,pos.z),pos.z);walkHeading=heading;person.rotation.y=walkHeading;person.setEnabled(true);driving=false;lookYaw=0;lookPitch=0;toast("Explora a pie. Mantén distancia de la fauna.")}
 else {if(V.Distance(person.position,car.position)>3.3){toast("Acércate a la camioneta para subir.");return}person.setEnabled(false);driving=true;speed=0;lookYaw=0;lookPitch=0;toast("Conducción responsable: reduce la velocidad cerca de fauna.")}
 inputClear();ui()}
 $("enter").onclick=enterExit;
@@ -183,21 +189,32 @@ function observationDistance(a){const p=person.position,q=a.root.position;return
 function observationLimit(a){return a.id==="guacamaya"?18:9.3}
 function observationCandidates(){return fauna.map(a=>({a,d:observationDistance(a),limit:observationLimit(a)})).sort((x,y)=>x.d/x.limit-y.d/y.limit)}
 function availableObservation(){return observationCandidates().find(x=>!x.a.seen&&x.d<=x.limit)}
-function observe(){if(!started||panelOpen)return;if(driving){toast("Baja del vehículo para registrar fauna.");return}
-let choice=availableObservation();
-if(!choice){let near=observationCandidates().find(x=>!x.a.seen);
-if(!near){toast("¡Ya registraste las cinco especies!");return}
-toast(near.a.common+" · A "+Math.ceil(near.d)+" m. Acércate un poco más y pulsa Observar.");return}
-let a=choice.a;a.seen=true;found++;ui();toast("Registro nuevo: "+a.common+" · "+found+"/5");if(found===5)setTimeout(()=>toast("¡Expedición completada! Consulta tu bitácora."),2800)}
+function focusPoint(a){let offset={chiguiro:.66,garza:1.03,iguana:.27,guacamaya:.05,morfo:0}[a.id]||0;return a.root.position.add(new V(0,offset,0))}
+function focusAligned(a){let ray=focusPoint(a).subtract(camera.position).normalize(),view=camera.getForwardRay().direction;return V.Dot(ray,view)>.99}
+function observe(){
+ if(!started||panelOpen)return;
+ if(driving){toast("Baja del vehículo para observar fauna.");return}
+ if(focusTarget&&!focusTarget.seen){
+  if(observationDistance(focusTarget)>observationLimit(focusTarget)+.8){clearFocus();toast("La especie se alejó. Vuelve a acercarte.");return}
+  if(elapsed-focusSince<.52||!focusAligned(focusTarget)){toast("Espera a que la cámara termine de enfocar.");return}
+  let a=focusTarget;a.seen=true;found++;ui();focusRelease=elapsed+1.75;$("observe").innerHTML="✓<span>Registrada</span>";$("focusGuide").textContent=a.common+" · registrada";toast("Registro nuevo: "+a.common+" · "+found+"/5");if(found===5)setTimeout(()=>toast("¡Expedición completada! Consulta tu bitácora."),2800);return
+ }
+ if(focusTarget?.seen)clearFocus();
+ let choice=availableObservation();
+ if(!choice){let near=observationCandidates().find(x=>!x.a.seen);if(!near){toast("¡Ya registraste las cinco especies!");return}toast(near.a.common+" · Acércate más. Está a "+Math.ceil(near.d)+" m.");return}
+ focusTarget=choice.a;focusSince=elapsed;focusRelease=0;
+ $("focusGuide").hidden=false;$("focusGuide").textContent=focusTarget.common+" · enfocando…";$("observe").innerHTML="◎<span>Enfocando</span>";
+ toast("Confirma que ves la especie y pulsa Registrar.");
+}
 $("observe").onclick=observe;
-function panel(kind){panelOpen=true;inputClear();$("panel").hidden=false;let content=$("panelContent");
+function panel(kind){clearFocus();panelOpen=true;inputClear();$("panel").hidden=false;let content=$("panelContent");
 if(kind==="book"){content.innerHTML="<h2>Bitácora de biodiversidad</h2><p>"+found+" de 5 especies observadas en esta expedición.</p>"+fauna.map(a=>'<div class="entry '+(a.seen?"":"locked")+'"><div class="dot">'+(a.seen?"✓":"?")+'</div><div><strong>'+(a.seen?a.common:"Especie por descubrir")+'</strong>'+(a.seen?'<em>'+a.sci+'</em><br><small>'+a.desc+'</small>':'<small>Explora los hábitats del escenario.</small>')+'</div></div>').join("")}
-else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="option" data-q="balanced">Fluida</button><button class="option" data-q="high">Alta</button><p><b>Controles</b><br>Joystick o WASD/flechas. Acelera y frena con los pedales. E: subir/bajar. Shift: correr. F: observar. Arrastra sobre la escena para orientar la cámara.</p><button id="resetView" class="option">Centrar cámara</button><button id="restart" class="option">Volver al inicio</button>';function refresh(){content.querySelectorAll("[data-q]").forEach(b=>b.classList.toggle("chosen",b.dataset.q===quality))}refresh();content.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{setQuality(b.dataset.q);refresh()});$("resetView").onclick=()=>{lookYaw=lookPitch=0;close()};$("restart").onclick=()=>{car.position.set(roadX(0),h(roadX(0),0),0);heading=walkHeading=lookYaw=lookPitch=speed=0;car.rotation.y=0;driving=true;person.setEnabled(false);found=0;fauna.forEach(a=>a.seen=false);ui();close();toast("Expedición reiniciada.")}}
+else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="option" data-q="balanced">Fluida</button><button class="option" data-q="high">Alta</button><p><b>Controles</b><br>Joystick o WASD/flechas. Acelera y frena con los pedales. E: subir/bajar. Shift: correr. F: observar. Arrastra sobre la escena para orientar la cámara.</p><button id="resetView" class="option">Centrar cámara</button><button id="restart" class="option">Volver al inicio</button>';function refresh(){content.querySelectorAll("[data-q]").forEach(b=>b.classList.toggle("chosen",b.dataset.q===quality))}refresh();content.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{setQuality(b.dataset.q);refresh()});$("resetView").onclick=()=>{lookYaw=lookPitch=0;close()};$("restart").onclick=()=>{car.position.set(roadX(0),surfaceHeight(roadX(0),0),0);heading=walkHeading=lookYaw=lookPitch=speed=0;car.rotation.y=0;driving=true;person.setEnabled(false);found=0;fauna.forEach(a=>a.seen=false);ui();close();toast("Expedición reiniciada.")}}
 }
 function close(){$("panel").hidden=true;panelOpen=false;inputClear()}
 $("book").onclick=()=>panel("book");$("settings").onclick=()=>panel("settings");$("close").onclick=close;
 function setQuality(q){quality=q;engine.setHardwareScalingLevel(q==="high"?1:1.65);shadows.filteringQuality=q==="high"?B.ShadowGenerator.QUALITY_MEDIUM:B.ShadowGenerator.QUALITY_LOW;refreshVegetation(true);engine.resize()}
-window.addEventListener("keydown",e=>{if(!started)return;let k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==="e")enterExit();if(k==="f")observe();if(k==="b")panel("book");if(k==="escape"){if(panelOpen)close();else lookYaw=lookPitch=0}});window.addEventListener("keyup",e=>delete keys[e.key.toLowerCase()]);window.addEventListener("blur",inputClear);document.addEventListener("visibilitychange",inputClear);
+window.addEventListener("keydown",e=>{if(!started)return;let k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==="e")enterExit();if(k==="f")observe();if(k==="b")panel("book");if(k==="escape"){if(panelOpen)close();else {clearFocus();lookYaw=lookPitch=0}}});window.addEventListener("keyup",e=>delete keys[e.key.toLowerCase()]);window.addEventListener("blur",inputClear);document.addEventListener("visibilitychange",inputClear);
 function getControls(){let steer=clamp(joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),-1,1),forward=clamp(-joy.y+(keys.w||keys.arrowup||holds.gas?1:0)-(keys.s||keys.arrowdown||holds.brake?1:0),-1,1);return {steer,forward,run:keys.shift||holds.run}}
 const angleLerp=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
 function movePosition(p,x,z,r){if(canMove(x,z,r)){p.x=x;p.z=z;return true}if(canMove(x,p.z,r)){p.x=x;return true}if(canMove(p.x,z,r)){p.z=z;return true}return false}
@@ -224,23 +241,38 @@ let x=car.position.x+Math.sin(heading)*speed*dt,z=car.position.z+Math.cos(headin
 let onRoad=Math.abs(x-roadX(z))<3.3;
 if(!onRoad)speed*=Math.exp(-dt*.9);
 if(!movePosition(car.position,x,z,1.35)){speed*=.12}
-car.position.y=h(car.position.x,car.position.z);car.rotation.y=heading;wheels.forEach(w=>{w.spin.rotation.x+=speed*dt/.46;if(w.front)w.pivot.rotation.y=steer*.36});
+car.position.y=surfaceHeight(car.position.x,car.position.z);car.rotation.y=heading;wheels.forEach(w=>{w.spin.rotation.x+=speed*dt/.46;if(w.front)w.pivot.rotation.y=steer*.36});
 $("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
 if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
 }else{let len=Math.min(1,Math.hypot(steer,forward));let gait=run?4.5:2.15;
-if(len>.08){let wanted=walkHeading; // movement relative to the camera, without forward-feedback rotation
+if(len>.08){if(focusTarget){let q=focusPoint(focusTarget).subtract(person.position);lookYaw=Math.atan2(q.x,q.z)-walkHeading;clearFocus()}let wanted=walkHeading; // movement relative to the camera, without forward-feedback rotation
 let view=walkHeading+lookYaw;
 if(Math.abs(steer)>.07||forward<0){wanted=view+Math.atan2(steer,forward);let old=walkHeading;walkHeading=angleLerp(walkHeading,wanted,dt*7);lookYaw+=old-walkHeading;}else {walkHeading=angleLerp(walkHeading,view,dt*7);lookYaw*=Math.exp(-dt*2)}
 let x=person.position.x+Math.sin(wanted)*len*gait*dt,z=person.position.z+Math.cos(wanted)*len*gait*dt;if(Math.hypot(x-car.position.x,z-car.position.z)>1.3)movePosition(person.position,x,z,.28);phase+=dt*(run?12:8)*len;
 }else phase+=dt*1.2;
-person.position.y=h(person.position.x,person.position.z)+.017+(len>.08?Math.abs(Math.sin(phase))*.035:0);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
+person.position.y=surfaceHeight(person.position.x,person.position.z)+.017+(len>.08?Math.abs(Math.sin(phase))*.035:0);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
 }}
 let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?7.8:4.3,height=driving?3.35:2.30;
 let desired=subject.position.add(new V(-Math.sin(angle)*dist,height+lookPitch*dist,-Math.cos(angle)*dist));
 desired.y=Math.max(desired.y,h(desired.x,desired.z)+.8);let target=subject.position.add(new V(Math.sin(angle)*(driving?2.3:1.1),driving?1.06:1.16,Math.cos(angle)*(driving?2.3:1.1)));
-let smooth=1-Math.exp(-dt*7.5);camP=V.Lerp(camP,desired,smooth);camT=V.Lerp(camT,target,smooth);camera.position.copyFrom(camP);camera.setTarget(camT);
+if(focusTarget&&(driving||panelOpen||focusRelease&&elapsed>=focusRelease))clearFocus();
+if(focusTarget){
+ let q=focusPoint(focusTarget),delta=q.subtract(person.position),bearing=Math.atan2(delta.x,delta.z);
+ desired=person.position.add(new V(Math.sin(bearing)*.63,1.62,Math.cos(bearing)*.63));
+ desired.y=Math.max(desired.y,h(desired.x,desired.z)+1.4);
+ target=q;lookYaw=bearing-walkHeading;lookPitch=0;
+ // Zoom binocular: use a narrower field of view without moving the player or species.
+}
+camera.fov=lerp(camera.fov,focusTarget?.id==="morfo"?.30:focusTarget?.id==="guacamaya"?.40:focusTarget?.id ? .42 : .89,Math.min(1,dt*4.5));
+let smooth=1-Math.exp(-dt*(focusTarget?10:7.5));camP=V.Lerp(camP,desired,smooth);camT=V.Lerp(camT,target,smooth);camera.position.copyFrom(camP);camera.setTarget(camT);
 sun.position.set(subject.position.x+25,40,subject.position.z-22);
-if(t-lastMap>.16){minimap();lastMap=t;if(!driving&&started){let target=availableObservation();$("objective").textContent=target?target.a.common+" a "+Math.round(target.d)+" m · pulsa Observar":found===5?"¡Bitácora completa! Sigue explorando":"Explora y busca los puntos del minimapa";$("observe").style.borderColor=target?"#c8ef89":"#d9d4a45c";$("observe").style.boxShadow=target?"0 0 12px #c8ef8966":"0 2px 10px #0007"}}
+if(t-lastMap>.16){minimap();lastMap=t;if(!driving&&started){let target=availableObservation();
+ if(focusTarget){
+  let ready=elapsed-focusSince>=.52&&focusAligned(focusTarget);
+  $("objective").textContent=focusTarget.seen?"Registro completado":focusTarget.common+" · "+(ready?"confirma el avistamiento":"enfocando…");
+  if(!focusTarget.seen){$("observe").innerHTML=ready?"◎<span>Registrar</span>":"◎<span>Enfocando</span>";$("focusGuide").textContent=focusTarget.common+(ready?" · registra si la ves":" · enfocando…")}
+ }else{$("objective").textContent=target?target.a.common+" a "+Math.round(target.d)+" m · pulsa Observar":found===5?"¡Bitácora completa! Sigue explorando":"Explora y busca los puntos del minimapa"}
+ $("observe").style.borderColor=target||focusTarget?"#c8ef89":"#d9d4a45c";$("observe").style.boxShadow=target||focusTarget?"0 0 12px #c8ef8966":"0 2px 10px #0007"}}
 }
 function orientation(){$("portrait").hidden=!(mobile&&innerHeight>innerWidth);engine.resize()}
 window.addEventListener("resize",orientation);orientation();setQuality(quality);
@@ -248,6 +280,6 @@ $("start").textContent="Cargando bosque y texturas…";await loadVegetation();
 $("start").onclick=async()=>{selected=document.querySelector('input[name="avatar"]:checked').value;pony.setEnabled(selected==="female");started=true;$("intro").hidden=true;$("hud").hidden=false;ui();if(mobile){try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.("landscape")}catch{}}toast("Conduce por la vía. Detente para bajar con E o el botón.");orientation()};
 engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000||.016);update(dt);scene.render()});
 await Promise.race([scene.whenReadyAsync(),new Promise(resolve=>setTimeout(resolve,3500))]);$("start").disabled=false;$("start").textContent="Iniciar expedición";
-window.__guardianes={engine,scene,car,person,fauna,get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length}},get state(){return {started,driving,found,speed,quality}}};
+window.__guardianes={engine,scene,car,person,fauna,roadMesh,water,get focus(){return focusTarget?.id||null},get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length}},get state(){return {started,driving,found,speed,quality}}};
 }catch(e){fail(e)}
 })();
