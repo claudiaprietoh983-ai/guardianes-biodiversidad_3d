@@ -1,0 +1,220 @@
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("game");
+const fail=e=>{$("error").textContent="No fue posible iniciar WebGL. Prueba Chrome actualizado con aceleración gráfica. "+String(e?.message||e);$("start").textContent="No disponible";console.error(e)};
+window.addEventListener("error",e=>{if(!$("intro").hidden)fail(e.error||e.message)});
+(async function(){
+try{
+if(!window.BABYLON||!BABYLON.Engine.isSupported())throw Error("WebGL no disponible");
+const B=BABYLON,V=B.Vector3,C=B.Color3, mobile=matchMedia("(pointer:coarse)").matches;
+const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,adaptToDeviceRatio:false,antialias:true});
+engine.setHardwareScalingLevel(mobile?1.35:1);
+const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.65,.76,.81,1);scene.ambientColor=new C(.57,.61,.46);
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new C(.67,.76,.72);scene.fogDensity=.011;
+const camera=new B.FreeCamera("follow",new V(-7,4,-12),scene);camera.minZ=.12;camera.maxZ=200;camera.fov=.88;camera.inputs.clear();
+const sun=new B.DirectionalLight("sol",new V(-.55,-1,.42),scene);sun.position=new V(36,48,-25);sun.intensity=2.15;sun.diffuse=new C(1,.91,.70);
+const ambient=new B.HemisphericLight("cielo",new V(0,1,0),scene);ambient.diffuse=new C(.75,.88,1);ambient.groundColor=new C(.27,.31,.18);ambient.intensity=.84;
+const shadows=new B.ShadowGenerator(1024,sun);shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=B.ShadowGenerator.QUALITY_LOW;shadows.bias=.0015;shadows.normalBias=.025;shadows.darkness=.28;sun.shadowMinZ=1;sun.shadowMaxZ=105;sun.shadowFrustumSize=52;
+scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;scene.imageProcessingConfiguration.exposure=1.05;scene.imageProcessingConfiguration.contrast=1.18;
+let seed=92712;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296},range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
+const color=h=>C.FromHexString(h);
+function mat(name,hex,shine=0){let m=new B.StandardMaterial(name,scene);m.diffuseColor=color(hex);m.specularColor=new C(shine,shine,shine);m.specularPower=40;return m}
+function tex(name,draw,repeat=1){let t=new B.DynamicTexture(name,{width:512,height:512},scene,true);draw(t.getContext(),512);t.update(false);t.uScale=t.vScale=repeat;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;return t}
+function grain(ctx,s,base,palette,num,lo,hi){ctx.fillStyle=base;ctx.fillRect(0,0,s,s);for(let i=0;i<num;i++){ctx.fillStyle=pick(palette);ctx.globalAlpha=range(.15,.78);let x=rnd()*s,y=rnd()*s,r=range(lo,hi);ctx.beginPath();ctx.ellipse(x,y,r,r*range(.35,1),rnd()*Math.PI,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+const dirt=mat("tierra húmeda","#d9c1a4");dirt.diffuseTexture=tex("detalle de suelo",(c,s)=>{grain(c,s,"#92765a",["#493e29","#bfa07a","#d9ba8e","#6c523b","#887b4e"],26000,.3,4);for(let i=0;i<100;i++){c.strokeStyle=pick(["#5f472c","#b38b56","#74563c"]);c.lineWidth=range(.5,2);let x=rnd()*s,y=rnd()*s;c.beginPath();c.moveTo(x,y);c.lineTo(x+range(-10,10),y+range(3,17));c.stroke()}},1);
+const groundMat=mat("hojarasca","#ffffff");groundMat.diffuseTexture=tex("hojarasca",(c,s)=>{grain(c,s,"#62663b",["#333c20","#6e7741","#9b8751","#b39b5c","#4b4c28","#505f2c"],20000,.5,5)},32);
+const bark=mat("corteza","#b1a088");bark.diffuseTexture=tex("corteza",(c,s)=>{c.fillStyle="#53402b";c.fillRect(0,0,s,s);for(let i=0;i<650;i++){let x=rnd()*s,y=rnd()*s;c.strokeStyle=pick(["#2f291d","#6b5437","#8e714b","#4c3928","#74784b"]);c.lineWidth=range(1,5);c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+range(-6,6),y+30,x+range(-7,7),y+65,x+range(-5,5),y+range(70,180));c.stroke()}},2);
+const white=mat("blanco carrocería","#f5f5eb",.48),dark=mat("plástico","#242a28",.12),rubber=mat("caucho","#151915"),tread=mat("caucho relieve","#252924"),metal=mat("aluminio","#9ca9a4",.5),glass=mat("vidrio polarizado","#24434a",.65),red=mat("pilotos","#9d2520",.36),light=mat("faros","#fff4cc",.5),blue=mat("overol","#122b52",.12),lime=mat("bandas","#bcf035",.1),skin=mat("piel","#b9855d",.06),hair=mat("cabello","#4e3423"),highlight=mat("visos","#a98148"),pack=mat("mochila","#4a4d39");
+const leavesMat=mat("follaje","#ffffff");leavesMat.backFaceCulling=false;leavesMat.specularColor=new C(.035,.035,.035);
+const stone=mat("piedras","#7e7a65");stone.diffuseTexture=bark.diffuseTexture;
+function box(n,w,h,d,m,p,parent){const a=B.MeshBuilder.CreateBox(n,{width:w,height:h,depth:d},scene);a.material=m;a.position.copyFrom(p);if(parent)a.parent=parent;return a}
+function sphere(n,x,y,z,m,p,parent,seg=10){const a=B.MeshBuilder.CreateSphere(n,{diameter:1,segments:seg},scene);a.scaling.set(x,y,z);a.material=m;a.position.copyFrom(p);if(parent)a.parent=parent;return a}
+function cyl(n,r1,r2,len,m,p,parent,tess=12){const a=B.MeshBuilder.CreateCylinder(n,{diameterTop:r1*2,diameterBottom:r2*2,height:len,tessellation:tess},scene);a.material=m;a.position.copyFrom(p);if(parent)a.parent=parent;return a}
+function link(n,a,b,r1,r2,m,parent,tess=9){let d=b.subtract(a), mesh=cyl(n,r2,r1,d.length(),m,a.add(b).scale(.5),parent,tess);mesh.rotationQuaternion=B.Quaternion.FromUnitVectorsToRef(V.Up(),d.normalize(),new B.Quaternion());return mesh}
+function shadowTree(a){if(a instanceof B.AbstractMesh)shadows.addShadowCaster(a,false);else a.getChildMeshes().forEach(m=>shadows.addShadowCaster(m,false))}
+const roadX=z=>2.7*Math.sin(z*.044)+.95*Math.sin(z*.105);
+const lake={x:25,z:34,rx:16,rz:26};
+function lakeD(x,z){return Math.hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz)}
+function h(x,z){let wav=.28*Math.sin(x*.105)*Math.sin(z*.08)+.14*Math.sin(z*.16+x*.08)+.08*Math.sin(x*.27+z*.21);let d=lakeD(x,z);return wav*(1-.8*Math.exp(-Math.pow((x-roadX(z))/5,2)))-Math.max(0,1.15-d)*1.8+.05}
+const ground=B.MeshBuilder.CreateGround("terreno",{width:170,height:210,subdivisions:115},scene);ground.position.z=45;let gp=ground.getVerticesData(B.VertexBuffer.PositionKind), uv=ground.getVerticesData(B.VertexBuffer.UVKind);for(let i=0;i<gp.length;i+=3)gp[i+1]=h(gp[i],gp[i+2]+45);ground.setVerticesData(B.VertexBuffer.PositionKind,gp);let gn=[];B.VertexData.ComputeNormals(gp,ground.getIndices(),gn);ground.setVerticesData(B.VertexBuffer.NormalKind,gn);ground.material=groundMat;ground.receiveShadows=true;
+function ribbon(n,half,m,y,offset=0){let pos=[],idx=[],uvs=[];for(let i=0;i<=210;i++){let z=-50+i*.73,x=roadX(z)+offset;for(let j=0;j<=6;j++){let xx=x+(j/3-1)*half;pos.push(xx,h(xx,z)+y,z);uvs.push(j/6,z/8)}if(i<210)for(let j=0;j<6;j++){let a=i*7+j,b=a+7;idx.push(a,b,a+1,a+1,b,b+1)}}let mesh=new B.Mesh(n,scene),vd=new B.VertexData();vd.positions=pos;vd.indices=idx;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(pos,idx,vd.normals);vd.applyToMesh(mesh);mesh.material=m;mesh.receiveShadows=true;return mesh}
+ribbon("vía destapada",3.1,dirt,.025);
+let track=mat("huella","#8d7458");track.diffuseTexture=dirt.diffuseTexture;track.alpha=.33;ribbon("huella derecha",.38,track,.041,.94);ribbon("huella izquierda",.38,track,.041,-.94);
+// Humedal, con reflejo suave de cielo y ondas de superficie.
+const waterMat=mat("agua","#526e60",.65);waterMat.diffuseTexture=tex("ondas",(c,s)=>{grain(c,s,"#7c9989",["#9ab6a9","#637e78","#b5c7aa","#516d67"],6000,.6,6);for(let i=0;i<280;i++){let x=rnd()*s,y=rnd()*s;c.fillStyle=pick(["#9cb5a5","#b7c7b5","#698782"]);c.globalAlpha=range(.15,.45);c.fillRect(x,y,range(5,42),range(.3,1.5))}c.globalAlpha=1},5);waterMat.alpha=.89;waterMat.emissiveColor=new C(.07,.12,.10);
+const water=B.MeshBuilder.CreateDisc("ciénaga",{radius:1,tessellation:100},scene);water.rotation.x=Math.PI/2;water.scaling.set(lake.rx,lake.rz,1);water.position.set(lake.x,-.40,lake.z);water.material=waterMat;
+// Cielo en gradiente, sin dependencias externas.
+const sky=B.MeshBuilder.CreateSphere("cielo",{diameter:350,segments:16},scene),skyM=new B.StandardMaterial("cielo",scene);
+skyM.backFaceCulling=false;skyM.disableLighting=true;skyM.emissiveTexture=tex("atmósfera",(c,s)=>{let g=c.createLinearGradient(0,0,0,s);g.addColorStop(0,"#4d80a9");g.addColorStop(.43,"#a9c6d5");g.addColorStop(.57,"#e2dfc1");g.addColorStop(1,"#93a99b");c.fillStyle=g;c.fillRect(0,0,s,s)},1);skyM.diffuseColor=C.Black();sky.material=skyM;sky.infiniteDistance=true;sky.isPickable=false;
+// Geometría original de hojas: cada hoja tiene nervadura y curvatura, no es un plano de imagen.
+const botanicals=[],obstacles=[];
+function builder(){return {p:[],ind:[],col:[]}}
+function leaf(out,base,dir,L,W,c,bend=.16){
+let f=dir.normalize(),side=V.Cross(f,V.Up());if(side.lengthSquared()<.001)side=V.Cross(f,V.Right());side.normalize();let norm=V.Cross(side,f).normalize(),k=out.p.length/3;
+let pts=[base,base.add(f.scale(L*.4)).add(side.scale(W)),base.add(f.scale(L*.48)).add(norm.scale(L*bend)),base.add(f.scale(L*.4)).subtract(side.scale(W)),base.add(f.scale(L)).add(norm.scale(-L*.09))];
+pts.forEach((p,i)=>{out.p.push(p.x,p.y,p.z);let a=i===2?1.16:i===3?.78:1;out.col.push(c.r*a,c.g*a,c.b*a,1)});out.ind.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3);
+}
+function finishLeaves(n,o,parent){let a=new B.Mesh(n,scene),d=new B.VertexData();d.positions=o.p;d.indices=o.ind;d.colors=o.col;d.normals=[];B.VertexData.ComputeNormals(d.positions,d.indices,d.normals);d.applyToMesh(a);a.material=leavesMat;a.parent=parent||null;a.receiveShadows=true;a.isPickable=false;return a}
+const greens=["#506629","#608334","#758c31","#435e2b","#37642c","#829b41","#6b8a48","#284c29"].map(color);
+const branches=[],treeLeaves=builder(),under=builder();let treeN=0;
+function tree(x,z,size,palm=false){let y=h(x,z),H=size,base=new V(x,y,z),r=H*range(.032,.052);obstacles.push({x,z,r:r+.45});treeN++;
+let bend=new V(range(-.8,.8),H*.62,range(-.8,.8)),mid=base.add(bend),tip=base.add(new V(bend.x*1.6,H,bend.z*1.6));
+branches.push(link("fuste",base,mid,r*1.27,r*.66,bark,null,9),link("fuste alto",mid,tip,r*.66,r*.28,bark,null,8));
+for(let k=0;k<4;k++){let ang=k*Math.PI/2+range(-.4,.4);branches.push(link("raíz",base.add(new V(0,r*2.8,0)),base.add(new V(Math.cos(ang)*r*3,0,Math.sin(ang)*r*3)),r*.57,r*.07,bark,null,6))}
+if(palm){for(let j=0;j<12;j++){let a=j*Math.PI/6+range(-.13,.13),f=new V(Math.cos(a),.05,Math.sin(a)),s=V.Cross(f,V.Up()),length=H*.43;for(let k=0;k<14;k++){let t=k/14,stem=tip.add(f.scale(t*length)).add(new V(0,Math.sin(t*Math.PI)*length*.27-t*t*.9,0));for(let sign of [-1,1])leaf(treeLeaves,stem,f.scale(.33).add(s.scale(sign)).add(new V(0,-.34,0)),length*.29*(1-t*.73),length*.048,pick(greens),.10)}}return}
+let crowns=[tip];for(let j=0;j<6;j++){let a=j*Math.PI/3+range(-.5,.5),rr=H*range(.18,.3),end=tip.add(new V(Math.cos(a)*rr,range(-H*.24,-H*.035),Math.sin(a)*rr));branches.push(link("rama",mid.add(new V(0,H*.12,0)),end,r*.44,r*.065,bark,null,7));crowns.push(end)}
+for(let center of crowns){let spread=H*range(.15,.23);for(let j=0;j<92;j++){let a=rnd()*Math.PI*2,rr=Math.sqrt(rnd())*spread,pt=center.add(new V(Math.cos(a)*rr,range(-spread*.4,spread*.6),Math.sin(a)*rr));let direction=new V(Math.cos(a),range(-.45,.55),Math.sin(a));leaf(treeLeaves,pt,direction,range(.38,.74)*H/7.5,range(.13,.27)*H/7.5,pick(greens),.1)}}
+}
+for(let z=-18;z<117;z+=5.0){for(let s of [-1,1]){let x=roadX(z)+s*range(4.9,8.6),zz=z+range(-1.7,1.7);if(lakeD(x,zz)>1.13)tree(x,zz,range(6.8,12),rnd()<.24)}}
+for(let i=0;i<110;i++){let x=range(-52,60),z=range(-36,132);if(Math.abs(x-roadX(z))<8||lakeD(x,z)<1.12)continue;tree(x,z,range(7,15),rnd()<.21)}
+let forest=B.Mesh.MergeMeshes(branches,true,true,undefined,false,true);if(forest){forest.receiveShadows=true;shadowTree(forest);forest.isPickable=false}let canopy=finishLeaves("dosel tropical",treeLeaves);shadowTree(canopy);
+function plant(x,z,s,local=false){let yy=h(x,z),out=local?builder():under,root=new V(x,yy,z);let origin=local?V.Zero():root;for(let j=0;j<range(6,12);j++){let a=j*2.399+range(-.4,.4),d=new V(Math.cos(a),range(.2,.85),Math.sin(a));leaf(out,origin.add(new V(0,s*.03,0)),d,s*range(.65,1.5),s*range(.08,.19),pick(greens),.20);if(j%3===0)leaf(out,origin.add(new V(0,s*.35,0)),d.add(new V(0,.7,0)),s*1.1,s*.18,pick(greens),.13)}
+if(local){let p=new B.TransformNode("planta viva",scene);p.position.copyFrom(root);finishLeaves("hojas",out,p);botanicals.push({p,phase:rnd()*6})}}
+for(let i=0;i<1300;i++){let z=range(-25,125),x=range(-35,40),delta=Math.abs(x-roadX(z));if(delta<3.3||lakeD(x,z)<.94)continue;plant(x,z,range(.25,1.05),i%40===0)}
+for(let i=0;i<400;i++){let z=range(-22,100),s=rnd()<.5?-1:1,x=roadX(z)+s*range(3.2,5.8);if(lakeD(x,z)>1.0)plant(x,z,range(.28,.94),i%23===0)}
+finishLeaves("sotobosque, gramíneas y heliconias",under);
+let rocks=[];for(let j=0;j<115;j++){let z=range(-15,100),x=roadX(z)+(rnd()<.5?-1:1)*range(2.6,9);if(lakeD(x,z)<1)continue;let r=range(.08,.38),a=B.MeshBuilder.CreateIcoSphere("piedra",{radius:r,subdivisions:1},scene);a.position.set(x,h(x,z)+r*.25,z);a.scaling.set(range(.8,1.5),.65,range(.7,1.2));a.rotation.y=rnd()*6;a.material=stone;rocks.push(a)}B.Mesh.MergeMeshes(rocks,true,true)?.setEnabled(true);
+// Vehículo personalizado doble cabina, platón, faros, espejos y llantas con relieve.
+const car=new B.TransformNode("camioneta",scene);car.position.set(roadX(0),h(roadX(0),0),0);
+function cb(n,w,h,d,m,x,y,z){return box(n,w,h,d,m,new V(x,y,z),car)}
+function loft(n,rows,m,parent){let p=[],idx=[];for(let [z,w,b,t] of rows){p.push(-w,b,z,w,b,z,w,t,z,-w,t,z)}for(let i=0;i<rows.length-1;i++)for(let j=0;j<4;j++){let a=i*4+j,b=i*4+(j+1)%4;idx.push(a,b,a+4,b,b+4,a+4)}idx.push(0,3,2,0,2,1);let k=(rows.length-1)*4;idx.push(k,k+1,k+2,k,k+2,k+3);let mesh=new B.Mesh(n,scene),d=new B.VertexData();d.positions=p;d.indices=idx;d.normals=[];B.VertexData.ComputeNormals(p,idx,d.normals);d.applyToMesh(mesh);mesh.material=m;mesh.parent=parent;return mesh}
+loft("carrocería", [[-2.4,.91,.54,1.12],[-2.23,1,.46,1.19],[1.96,.98,.46,1.24],[2.38,.85,.55,1.17]],white,car);
+loft("capó",[[.83,.96,1.18,1.34],[1.92,.94,1.15,1.29],[2.30,.85,1.05,1.19]],white,car);
+loft("cabina", [[-1.17,.94,1.15,1.50],[-.98,.87,1.13,2.04],[.41,.86,1.14,2.04],[.93,.93,1.16,1.38]],white,car);
+loft("parabrisas",[[.42,.77,1.90,1.99],[.91,.84,1.36,1.40]],glass,car);
+loft("luneta", [[-1.16,.77,1.34,1.40],[-.96,.75,1.89,1.98]],glass,car);
+for(let s of [-1,1]){cb("ventana trasera",.045,.51,.60,glass,s*.893,1.71,-.59);cb("ventana delantera",.045,.51,.60,glass,s*.893,1.71,.07);cb("pilar",.055,.56,.075,white,s*.918,1.70,-.24);cb("manija",.045,.055,.21,dark,s*1.01,1.22,.05);cb("manija trasera",.045,.055,.20,dark,s*1.01,1.22,-.75);cb("espejo",.22,.19,.29,dark,s*1.08,1.49,.69);cb("estribo",.20,.11,2.3,dark,s*1.05,.53,-.02);cb("guardabarro",.12,.18,.90,dark,s*.99,1.00,1.47);cb("guardabarro trasero",.12,.18,.90,dark,s*.99,1,-1.50);cb("pared platón",.17,.40,1.18,white,s*.86,1.33,-1.78);cb("piloto",.25,.48,.07,red,s*.74,1.03,-2.42);cb("faro",.48,.19,.065,light,s*.59,1.14,2.39)}
+cb("piso platón",1.52,.1,1.1,dark,0,1.17,-1.75);cb("portón",1.75,.46,.14,white,0,1.34,-2.36);cb("agarre portón",.25,.07,.05,dark,0,1.48,-2.44);cb("defensa trasera",1.9,.18,.18,dark,0,.54,-2.45);cb("defensa frontal",1.93,.19,.22,dark,0,.57,2.39);cb("parrilla",.88,.24,.075,dark,0,1.05,2.41);for(let i=0;i<4;i++)cb("listón parrilla",.78,.025,.08,metal,0,.96+i*.052,2.46);cb("placa",.36,.14,.037,light,0,.77,-2.51);
+let labelMat=mat("rotulado","#ffffff");labelMat.diffuseTexture=tex("identidad",(c,s)=>{c.clearRect(0,0,s,s);c.fillStyle="#f4f4e9";c.fillRect(0,0,s,s);c.fillStyle="#327231";c.font="bold 112px sans-serif";c.fillText("❧",40,224);c.fillStyle="#22332a";c.font="bold 43px sans-serif";c.fillText("BIODIVERSIDAD",38,285);c.font="30px sans-serif";c.fillText("Y SERVICIOS",38,325);c.fillText("ECOSISTÉMICOS",38,365);c.font="bold 55px sans-serif";c.fillText("4×4",340,460)},1);
+for(let s of [-1,1]){let a=B.MeshBuilder.CreatePlane("identidad",{width:.66,height:.66},scene);a.material=labelMat;a.position.set(s*1.005,1.08,-.18);a.rotation.y=s*Math.PI/2;a.parent=car}
+let wheels=[];for(let z of [-1.5,1.48])for(let s of [-1,1]){let pivot=new B.TransformNode("suspensión",scene);pivot.parent=car;pivot.position.set(s*1.02,.49,z);let spin=new B.TransformNode("rueda",scene);spin.parent=pivot;let tire=cyl("neumático",.46,.46,.29,rubber,V.Zero(),spin,24);tire.rotation.z=Math.PI/2;let rim=cyl("rin",.29,.29,.306,metal,V.Zero(),spin,20);rim.rotation.z=Math.PI/2;let hub=cyl("buje",.13,.13,.33,dark,V.Zero(),spin,12);hub.rotation.z=Math.PI/2;for(let j=0;j<15;j++){let a=j*Math.PI*2/15,b=box("relieve",.305,.055,.13,tread,new V(0,Math.cos(a)*.448,Math.sin(a)*.448),spin);b.rotation.x=a}wheels.push({pivot,spin,front:z>0})}
+shadowTree(car);car.getChildMeshes().forEach(a=>a.receiveShadows=true);
+// Personajes originales articulados, cuerpo antropométrico, EPP.
+const person=new B.TransformNode("exploradora",scene);let torso=new B.TransformNode("tronco",scene);torso.parent=person;torso.position.y=1.03;
+sphere("torso",.43,.58,.27,blue,new V(0,.29,0),torso,16);sphere("cadera",.37,.30,.28,blue,new V(0,.03,0),torso,14);box("cintura",.36,.075,.27,dark,new V(0,.13,0),torso);
+cyl("cuello",.075,.08,.13,skin,new V(0,.65,0),torso);
+sphere("cabeza",.235,.31,.235,skin,new V(0,.80,.012),torso,18);
+sphere("cabello",.246,.25,.235,hair,new V(0,.826,-.027),torso,14);
+sphere("rostro",.204,.245,.205,skin,new V(0,.793,.043),torso,14);
+sphere("nariz",.055,.071,.06,skin,new V(0,.79,.146),torso);
+for(let s of [-1,1]){sphere("ojo",.027,.023,.013,dark,new V(s*.045,.837,.134),torso);sphere("oreja",.048,.08,.049,skin,new V(s*.114,.79,0),torso)}
+let helmet=cyl("ala del casco",.154,.158,.028,white,new V(0,.926,.013),torso,28);
+sphere("casco blanco",.285,.215,.29,white,new V(0,.972,-.006),torso,20);
+const pony=new B.TransformNode("cola de cabello",scene);pony.parent=torso;let tail= sphere("cabello recogido",.13,.34,.13,hair,new V(0,.655,-.143),pony,12);tail.rotation.x=-.24;sphere("visos",.045,.27,.075,highlight,new V(.042,.65,-.18),pony,12);
+sphere("mochila",.34,.42,.19,pack,new V(0,.32,-.185),torso,12);box("bolsillo mochila",.27,.19,.055,dark,new V(0,.22,-.29),torso);
+for(let s of [-1,1])box("correa",.05,.39,.035,pack,new V(s*.139,.34,.14),torso);
+const limbs=[];
+for(let s of [-1,1]){let arm=new B.TransformNode("hombro",scene);arm.parent=torso;arm.position.set(s*.235,.49,0);arm.rotation.z=s*.10;
+sphere("manga",.16,.22,.18,blue,new V(0,-.09,0),arm);
+cyl("brazo",.079,.068,.26,blue,new V(0,-.16,0),arm);cyl("banda brazo",.081,.081,.055,lime,new V(0,-.17,0),arm);
+let elbow=new B.TransformNode("codo",scene);elbow.parent=arm;elbow.position.y=-.27;cyl("antebrazo",.065,.057,.23,blue,new V(0,-.115,0),elbow);cyl("banda antebrazo",.064,.064,.035,lime,new V(0,-.18,0),elbow);sphere("mano",.10,.135,.09,skin,new V(0,-.28,.012),elbow);
+let leg=new B.TransformNode("cadera",scene);leg.parent=person;leg.position.set(s*.107,1.04,0);
+cyl("muslo",.103,.085,.44,blue,new V(0,-.22,0),leg);
+let knee=new B.TransformNode("rodilla",scene);knee.parent=leg;knee.position.y=-.44;
+cyl("pantalón",.085,.07,.40,blue,new V(0,-.20,0),knee);cyl("banda pierna alta",.087,.087,.052,lime,new V(0,-.13,0),knee);cyl("banda pierna baja",.085,.085,.040,lime,new V(0,-.20,0),knee);box("bota",.18,.17,.33,dark,new V(0,-.46,.064),knee);box("suela",.19,.04,.35,rubber,new V(0,-.54,.065),knee);
+limbs.push({arm,elbow,leg,knee,s})}
+for(let s of [-1,1])box("banda pecho",.13,.079,.024,lime,new V(s*.128,.43,.142),torso);
+shadowTree(person);person.setEnabled(false);
+// Fauna silvestre estilizada, articulada y ubicada por hábitat.
+const fauna=[],brown=mat("pelaje chigüiro","#8a6748"),brownDark=mat("pelaje oscuro","#593e2c"),eye=mat("ojos","#161a15"),feather=mat("plumas blancas","#f1eee0"),beak=mat("pico","#e6a43f"),iguanaM=mat("escamas","#4d8239"),iguanaDark=mat("cresta","#31582d"),macawBlue=mat("azul guacamaya","#136aa0"),macawGold=mat("amarillo guacamaya","#eeb42b"),black=mat("negro fauna","#282a22"),morfo=mat("alas iridiscentes","#287dc3",.2);morfo.backFaceCulling=false;
+function spec(id,common,sci,desc,x,z,radius,build){let root=new B.TransformNode(id,scene);root.position.set(x,h(x,z),z);let parts=build(root);fauna.push({id,common,sci,desc,root,x,z,radius,parts,phase:rnd()*6.28,seen:false});shadowTree(root);return root}
+const animalSphere=(n,x,y,z,m,px,py,pz,p)=>sphere(n,x,y,z,m,new V(px,py,pz),p,12);
+spec("chiguiro","Chigüiro","Hydrochoerus hydrochaeris","Mamífero semiacuático asociado a orillas, pastos y humedales.",7.9,22,2.7,p=>{
+animalSphere("cuerpo",.68,.72,1.32,brown,0,.62,0,p);animalSphere("cabeza",.49,.48,.55,brown,0,.94,.65,p);animalSphere("hocico",.42,.33,.38,brownDark,0,.87,.90,p);
+let legs=[];for(let s of [-1,1]){animalSphere("oreja",.10,.15,.09,brownDark,s*.19,1.19,.54,p);animalSphere("ojo",.037,.047,.05,eye,s*.24,1.015,.72,p);for(let z of [-.4,.39]){let l=new B.TransformNode("pata",scene);l.parent=p;l.position.set(s*.22,.36,z);animalSphere("pata",.15,.39,.18,brown,0,-.16,0,l);legs.push(l)}}return {legs}});
+spec("garza","Garza blanca","Ardea alba","Ave de humedal que busca alimento en aguas someras y bordes de ciénaga.",12.3,13,1.05,p=>{
+animalSphere("cuerpo",.25,.40,.56,feather,0,.86,0,p);let neck=link("cuello",new V(0,1,.13),new V(0,1.54,.19),.065,.048,feather,p);animalSphere("cabeza",.16,.17,.22,feather,0,1.61,.22,p);link("pico",new V(0,1.6,.30),new V(0,1.59,.57),.047,.001,beak,p);
+let legs=[];for(let s of [-1,1]){let l=new B.TransformNode("pata",scene);l.parent=p;l.position.set(s*.07,.7,0);link("tarso",V.Zero(),new V(0,-.64,.06),.023,.018,black,l);link("dedos",new V(0,-.65,.06),new V(0,-.65,.20),.019,.009,black,l);legs.push(l)}return {legs,neck}});
+spec("iguana","Iguana verde","Iguana iguana","Reptil arborícola que utiliza ramas y sectores soleados cerca del agua.",-5.2,12,1.1,p=>{
+animalSphere("cuerpo",.28,.26,.63,iguanaM,0,.26,0,p);animalSphere("cabeza",.19,.19,.27,iguanaM,0,.33,.38,p);link("cola",new V(0,.24,-.26),new V(.12,.12,-.75),.09,.025,iguanaM,p);link("punta",new V(.12,.12,-.75),new V(.32,.08,-1.13),.025,.002,iguanaM,p);
+for(let i=0;i<8;i++)cyl("cresta",0,.04,.11,iguanaDark,new V(0,.43-i*.008,.25-i*.07),p,5);
+let legs=[];for(let s of [-1,1])for(let z of [-.22,.23]){let l=new B.TransformNode("pata",scene);l.parent=p;l.position.set(s*.11,.23,z);link("pata",V.Zero(),new V(s*.22,-.16,.08),.042,.024,iguanaM,l);legs.push(l)}return {legs}});
+spec("guacamaya","Guacamaya azul y amarilla","Ara ararauna","Ave de dosel y bordes boscosos; se desplaza entre árboles en busca de frutos y semillas.",-8,29,2.1,p=>{
+animalSphere("cuerpo",.31,.55,.27,macawGold,0,0,0,p);animalSphere("espalda",.26,.54,.14,macawBlue,0,.015,-.11,p);animalSphere("cabeza",.24,.27,.24,macawBlue,0,.34,.035,p);animalSphere("cara",.17,.16,.11,feather,0,.34,.14,p);animalSphere("pico",.12,.14,.13,black,0,.27,.22,p);
+link("cola",new V(0,-.2,-.08),new V(0,-.7,-.24),.075,.008,macawBlue,p);
+let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.parent=p;a.position.set(s*.13,.13,0);let f=animalSphere("ala",.60,.10,.31,macawBlue,s*.27,-.04,-.03,a);f.rotation.z=s*-.18;wings.push(a)}return {wings}});
+spec("morfo","Mariposa morfo","Morpho helenor","Mariposa asociada a vegetación boscosa; las alas presentan iridiscencia azul.",-4.7,7,1.3,p=>{
+animalSphere("cuerpo",.045,.055,.21,black,0,0,0,p);let wings=[];for(let s of [-1,1]){let a=new B.TransformNode("ala",scene);a.parent=p;let f=animalSphere("ala anterior",.31,.018,.25,morfo,s*.15,0,.035,a);f.rotation.y=s*.35;animalSphere("ala posterior",.23,.016,.24,morfo,s*.12,0,-.11,a);wings.push(a)}return {wings}});
+let started=false,driving=true,speed=0,heading=0,walkHeading=0,lookYaw=0,lookPitch=0,phase=0,elapsed=0,found=0,quality=mobile?"balanced":"high",joy={x:0,y:0},keys={},holds={},panelOpen=false,selected="female";
+const map=$("map").getContext("2d");let msgTimer;
+function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(msgTimer);msgTimer=setTimeout(()=>$("toast").classList.remove("show"),2600)}
+function inputClear(){keys={};holds={};joy={x:0,y:0};$("knob").style.transform="translate(-50%,-50%)";document.querySelectorAll(".active").forEach(a=>a.classList.remove("active"))}
+function down(id,key){let el=$(id);el.addEventListener("pointerdown",e=>{e.preventDefault();el.setPointerCapture(e.pointerId);holds[key]=true;el.classList.add("active")});for(let evt of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(evt,()=>{holds[key]=false;el.classList.remove("active")})}
+down("gas","gas");down("brake","brake");down("run","run");
+let joyId=null;function joyUpdate(e){let r=$("joystick").getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/(r.width*.36),y=(e.clientY-r.top-r.height/2)/(r.height*.36),l=Math.max(1,Math.hypot(x,y));joy={x:x/l,y:y/l};$("knob").style.transform="translate(calc(-50% + "+(joy.x*r.width*.33)+"px),calc(-50% + "+(joy.y*r.height*.33)+"px))"}
+$("joystick").addEventListener("pointerdown",e=>{joyId=e.pointerId;$("joystick").setPointerCapture(joyId);joyUpdate(e)});$("joystick").addEventListener("pointermove",e=>{if(e.pointerId===joyId)joyUpdate(e)});for(let k of ["pointerup","pointercancel","lostpointercapture"])$("joystick").addEventListener(k,e=>{if(e.pointerId===joyId){joyId=null;joy={x:0,y:0};$("knob").style.transform="translate(-50%,-50%)"}});
+let drag=null;canvas.addEventListener("pointerdown",e=>{if(!started||panelOpen)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(drag?.id===e.pointerId){lookYaw-=(e.clientX-drag.x)*.006;lookPitch=clamp(lookPitch+(e.clientY-drag.y)*.005,-.32,.42);drag.x=e.clientX;drag.y=e.clientY}});for(let k of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(k,()=>drag=null);
+function ui(){ $("mode").textContent=driving?"CONDUCCIÓN":"EXPLORACIÓN A PIE";$("pedals").hidden=!driving;$("run").hidden=driving;$("observe").hidden=driving;$("speed").hidden=!driving;$("enter").innerHTML=driving?"↥<span>Bajar</span>":"↧<span>Subir</span>";$("objective").textContent=driving?"Recorre la vía y estaciónate para explorar":found===5?"¡Bitácora completa! Sigue explorando":"Acércate a la fauna y pulsa Observar";$("count").textContent=found+"/5";$("bar").style.width=found*20+"%"}
+function canMove(x,z,r){if(x<-49||x>52||z<-23||z>107||lakeD(x,z)<1.03)return false;return !obstacles.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+r)}
+function enterExit(){
+if(!started||panelOpen)return;
+if(driving){if(Math.abs(speed)>1){toast("Detén la camioneta antes de bajar.");return}let pos=null;for(let s of [-1,1]){let q=car.position.add(new V(Math.cos(heading)*s*1.85,0,-Math.sin(heading)*s*1.85));if(canMove(q.x,q.z,.28)){pos=q;break}}
+if(!pos){toast("No hay espacio seguro para bajar.");return}speed=0;person.position.set(pos.x,h(pos.x,pos.z),pos.z);walkHeading=heading;person.rotation.y=walkHeading;person.setEnabled(true);driving=false;lookYaw=0;lookPitch=0;toast("Explora a pie. Mantén distancia de la fauna.")}
+else {if(V.Distance(person.position,car.position)>3.3){toast("Acércate a la camioneta para subir.");return}person.setEnabled(false);driving=true;speed=0;lookYaw=0;lookPitch=0;toast("Conducción responsable: reduce la velocidad cerca de fauna.")}
+inputClear();ui()}
+$("enter").onclick=enterExit;
+function observe(){if(!started||panelOpen)return;if(driving){toast("Baja del vehículo para registrar fauna.");return}
+let near=fauna.map(a=>({a,d:V.Distance(person.position,a.root.position)})).filter(x=>x.d<9.3).sort((a,b)=>a.d-b.d);
+if(!near.length){toast("No hay fauna cerca. Explora el borde del bosque y del humedal.");return}
+let choice=near.find(x=>!x.a.seen)||near[0],a=choice.a;if(a.seen){toast(a.common+" · Ya registrado");return}
+a.seen=true;found++;ui();toast("Registro nuevo: "+a.common+" · "+found+"/5");if(found===5)setTimeout(()=>toast("¡Expedición completada! Consulta tu bitácora."),2800)}
+$("observe").onclick=observe;
+function panel(kind){panelOpen=true;inputClear();$("panel").hidden=false;let content=$("panelContent");
+if(kind==="book"){content.innerHTML="<h2>Bitácora de biodiversidad</h2><p>"+found+" de 5 especies observadas en esta expedición.</p>"+fauna.map(a=>'<div class="entry '+(a.seen?"":"locked")+'"><div class="dot">'+(a.seen?"✓":"?")+'</div><div><strong>'+(a.seen?a.common:"Especie por descubrir")+'</strong>'+(a.seen?'<em>'+a.sci+'</em><br><small>'+a.desc+'</small>':'<small>Explora los hábitats del escenario.</small>')+'</div></div>').join("")}
+else {content.innerHTML='<h2>Ajustes</h2><p>Calidad gráfica</p><button class="option" data-q="balanced">Fluida</button><button class="option" data-q="high">Alta</button><p><b>Controles</b><br>Joystick o WASD/flechas. Acelera y frena con los pedales. E: subir/bajar. Shift: correr. F: observar. Arrastra sobre la escena para orientar la cámara.</p><button id="resetView" class="option">Centrar cámara</button><button id="restart" class="option">Volver al inicio</button>';function refresh(){content.querySelectorAll("[data-q]").forEach(b=>b.classList.toggle("chosen",b.dataset.q===quality))}refresh();content.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{setQuality(b.dataset.q);refresh()});$("resetView").onclick=()=>{lookYaw=lookPitch=0;close()};$("restart").onclick=()=>{car.position.set(roadX(0),h(roadX(0),0),0);heading=walkHeading=lookYaw=lookPitch=speed=0;car.rotation.y=0;driving=true;person.setEnabled(false);found=0;fauna.forEach(a=>a.seen=false);ui();close();toast("Expedición reiniciada.")}}
+}
+function close(){$("panel").hidden=true;panelOpen=false;inputClear()}
+$("book").onclick=()=>panel("book");$("settings").onclick=()=>panel("settings");$("close").onclick=close;
+function setQuality(q){quality=q;engine.setHardwareScalingLevel(q==="high"?1:1.65);shadows.filteringQuality=q==="high"?B.ShadowGenerator.QUALITY_MEDIUM:B.ShadowGenerator.QUALITY_LOW;if(q==="high"){shadows.addShadowCaster(canopy,false)}else{shadows.removeShadowCaster(canopy,false)}engine.resize()}
+window.addEventListener("keydown",e=>{if(!started)return;let k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==="e")enterExit();if(k==="f")observe();if(k==="b")panel("book");if(k==="escape"){if(panelOpen)close();else lookYaw=lookPitch=0}});window.addEventListener("keyup",e=>delete keys[e.key.toLowerCase()]);window.addEventListener("blur",inputClear);document.addEventListener("visibilitychange",inputClear);
+function getControls(){let steer=clamp(joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),-1,1),forward=clamp(-joy.y+(keys.w||keys.arrowup||holds.gas?1:0)-(keys.s||keys.arrowdown||holds.brake?1:0),-1,1);return {steer,forward,run:keys.shift||holds.run}}
+const angleLerp=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+function movePosition(p,x,z,r){if(canMove(x,z,r)){p.x=x;p.z=z;return true}if(canMove(x,p.z,r)){p.x=x;return true}if(canMove(p.x,z,r)){p.z=z;return true}return false}
+function minimap(){const c=map,s=160; c.clearRect(0,0,s,s);c.save();c.beginPath();c.arc(80,80,80,0,Math.PI*2);c.clip();c.fillStyle="#2e5139";c.fillRect(0,0,s,s);let target=driving?car.position:person.position;const mx=x=>80+(x-target.x)*2.2,mz=z=>80-(z-target.z)*2.2;
+c.fillStyle="#557e82";c.beginPath();c.ellipse(mx(lake.x),mz(lake.z),lake.rx*2.2,lake.rz*2.2,0,0,Math.PI*2);c.fill();
+c.strokeStyle="#bca87b";c.lineWidth=14;c.beginPath();for(let z=-24;z<=108;z++){let x=mx(roadX(z)),y=mz(z);z===-24?c.moveTo(x,y):c.lineTo(x,y)}c.stroke();c.fillStyle="#c2d3a2";for(let o of obstacles){let x=mx(o.x),y=mz(o.z);c.fillRect(x-1,y-1,2,2)}
+for(let a of fauna){c.fillStyle=a.seen?"#c8ef89":"#f4d38a";c.beginPath();c.arc(mx(a.root.position.x),mz(a.root.position.z),3,0,Math.PI*2);c.fill()}
+if(!driving){c.fillStyle="#fff";c.fillRect(mx(car.position.x)-3,mz(car.position.z)-5,6,10)}
+c.translate(80,80);c.rotate(driving?heading:walkHeading);c.fillStyle="#fff";c.strokeStyle="#234d33";c.lineWidth=2;c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.fill();c.stroke();c.restore()}
+let lastMap=0,camP=camera.position.clone(),camT=new V(0,1,0);
+function update(dt){
+elapsed+=dt;const t=elapsed;waterMat.diffuseTexture.uOffset=t*.007;waterMat.diffuseTexture.vOffset=t*.003;
+for(let a of botanicals){a.p.rotation.z=Math.sin(t*1.1+a.phase)*.055;a.p.rotation.x=Math.sin(t*.7+a.phase)*.035}
+for(let a of fauna){let p=a.root.position,theta=t*(a.id==="morfo"?.64:.18)+a.phase,x=a.x+Math.cos(theta)*a.radius,z=a.z+Math.sin(theta)*a.radius;
+if(a.id==="guacamaya"){p.set(x,h(x,z)+4.8+Math.sin(t*.85)*.42,z);a.root.rotation.y=Math.atan2(-Math.sin(theta),Math.cos(theta))}
+else if(a.id==="morfo"){p.set(x,h(x,z)+1.0+Math.sin(t*2.1)*.45,z);a.root.rotation.y=theta}
+else {if(lakeD(x,z)>1.0&&Math.abs(x-roadX(z))>3.0){p.set(x,h(x,z),z);a.root.rotation.y=angleLerp(a.root.rotation.y,Math.atan2(-Math.sin(theta),Math.cos(theta)),dt*3)}}
+a.parts.legs?.forEach((l,i)=>l.rotation.x=Math.sin(t*(a.id==="iguana"?4:2.6)+i*Math.PI/2)*.19);a.parts.wings?.forEach((w,i)=>w.rotation.z=Math.sin(t*(a.id==="morfo"?18:6))* (i?1:-1)*.85)}
+if(started&&!panelOpen){let {steer,forward,run}=getControls();
+if(driving){if(Math.abs(forward)>.07){let target=forward>0?forward*8.4:forward*2.9;speed=lerp(speed,target,Math.min(1,dt*(forward*speed<0?5:1.9)))}else speed*=Math.exp(-dt*1.8);
+if(Math.abs(speed)<.035)speed=0;
+heading+=steer*dt*1.22*clamp(Math.abs(speed)/2.1,0,1)*(speed<0?-1:1);
+let x=car.position.x+Math.sin(heading)*speed*dt,z=car.position.z+Math.cos(heading)*speed*dt;
+let onRoad=Math.abs(x-roadX(z))<3.3;
+if(!onRoad)speed*=Math.exp(-dt*.9);
+if(!movePosition(car.position,x,z,1.35)){speed*=.12}
+car.position.y=h(car.position.x,car.position.z);car.rotation.y=heading;wheels.forEach(w=>{w.spin.rotation.x+=speed*dt/.46;if(w.front)w.pivot.rotation.y=steer*.36});
+$("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
+if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
+}else{let len=Math.min(1,Math.hypot(steer,forward));let gait=run?4.5:2.15;
+if(len>.08){let wanted=walkHeading; // movement relative to the camera, without forward-feedback rotation
+let view=walkHeading+lookYaw;
+if(Math.abs(steer)>.07||forward<0){wanted=view+Math.atan2(steer,forward);let old=walkHeading;walkHeading=angleLerp(walkHeading,wanted,dt*7);lookYaw+=old-walkHeading;}else {walkHeading=angleLerp(walkHeading,view,dt*7);lookYaw*=Math.exp(-dt*2)}
+let x=person.position.x+Math.sin(wanted)*len*gait*dt,z=person.position.z+Math.cos(wanted)*len*gait*dt;if(Math.hypot(x-car.position.x,z-car.position.z)>1.3)movePosition(person.position,x,z,.28);phase+=dt*(run?12:8)*len;
+}else phase+=dt*1.2;
+person.position.y=h(person.position.x,person.position.z)+.017+(len>.08?Math.abs(Math.sin(phase))*.035:0);person.rotation.y=walkHeading;limbs.forEach(l=>{let s=l.s,sw=Math.sin(phase)*s*(len>.08?(run?.83:.49):.025);l.arm.rotation.x=-sw*.75;l.elbow.rotation.x=-.23-Math.max(0,sw)*.45;l.leg.rotation.x=sw;l.knee.rotation.x=Math.max(0,-sw)*.75});torso.rotation.x=run&&len>.08?.12:0;
+}}
+let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?7.9:4.5,height=driving?3.5:2.45;
+let desired=subject.position.add(new V(-Math.sin(angle)*dist,height+lookPitch*dist,-Math.cos(angle)*dist));
+desired.y=Math.max(desired.y,h(desired.x,desired.z)+.8);let target=subject.position.add(new V(Math.sin(angle)*(driving?2.3:1.1),driving?1.06:1.16,Math.cos(angle)*(driving?2.3:1.1)));
+let smooth=1-Math.exp(-dt*7.5);camP=V.Lerp(camP,desired,smooth);camT=V.Lerp(camT,target,smooth);camera.position.copyFrom(camP);camera.setTarget(camT);
+sun.position.set(subject.position.x+25,40,subject.position.z-22);
+if(t-lastMap>.16){minimap();lastMap=t;if(!driving&&started){let nearest=fauna.filter(a=>!a.seen).sort((a,b)=>V.Distance(a.root.position,person.position)-V.Distance(b.root.position,person.position))[0];$("objective").textContent=nearest&&V.Distance(nearest.root.position,person.position)<9.3?"Fauna cerca · pulsa Observar":found===5?"¡Bitácora completa! Sigue explorando":"Explora y busca los puntos del minimapa"}}
+}
+function orientation(){$("portrait").hidden=!(mobile&&innerHeight>innerWidth);engine.resize()}
+window.addEventListener("resize",orientation);orientation();setQuality(quality);
+$("start").onclick=async()=>{selected=document.querySelector('input[name="avatar"]:checked').value;pony.setEnabled(selected==="female");started=true;$("intro").hidden=true;$("hud").hidden=false;ui();if(mobile){try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.("landscape")}catch{}}toast("Conduce por la vía. Detente para bajar con E o el botón.");orientation()};
+engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000||.016);update(dt);scene.render()});
+await Promise.race([scene.whenReadyAsync(),new Promise(resolve=>setTimeout(resolve,3500))]);$("start").disabled=false;$("start").textContent="Iniciar expedición";
+window.__guardianes={engine,scene,car,person,fauna,get state(){return {started,driving,found,speed,quality}}};
+}catch(e){fail(e)}
+})();
