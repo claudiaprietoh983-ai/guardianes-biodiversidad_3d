@@ -8,13 +8,13 @@ if(!window.BABYLON||!BABYLON.Engine.isSupported())throw Error("WebGL no disponib
 const B=BABYLON,V=B.Vector3,C=B.Color3, mobile=matchMedia("(pointer:coarse)").matches;
 const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,adaptToDeviceRatio:false,antialias:true});
 engine.setHardwareScalingLevel(mobile?1.05:1);
-const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.72,.83,.88,1);scene.ambientColor=new C(.62,.67,.56);
-scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new C(.68,.79,.74);scene.fogDensity=.008;
+const scene=new B.Scene(engine);scene.clearColor=new B.Color4(.73,.81,.66,1);scene.ambientColor=new C(.42,.47,.31);
+scene.fogMode=B.Scene.FOGMODE_EXP2;scene.fogColor=new C(.61,.72,.53);scene.fogDensity=.013;
 const camera=new B.FreeCamera("follow",new V(-7,4,-12),scene);camera.minZ=.12;camera.maxZ=200;camera.fov=.89;camera.inputs.clear();
-const sun=new B.DirectionalLight("sol",new V(-.55,-1,.42),scene);sun.position=new V(36,48,-25);sun.intensity=2.25;sun.diffuse=new C(1,.94,.78);
-const ambient=new B.HemisphericLight("cielo",new V(0,1,0),scene);ambient.diffuse=new C(.75,.88,1);ambient.groundColor=new C(.42,.39,.27);ambient.intensity=1.12;
-const shadows=new B.ShadowGenerator(1024,sun);shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=B.ShadowGenerator.QUALITY_LOW;shadows.bias=.0015;shadows.normalBias=.025;shadows.darkness=.21;sun.shadowMinZ=1;sun.shadowMaxZ=105;sun.shadowFrustumSize=52;
-scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;scene.imageProcessingConfiguration.exposure=1.13;scene.imageProcessingConfiguration.contrast=1.10;
+const sun=new B.DirectionalLight("sol",new V(-.78,-1,.38),scene);sun.position=new V(36,48,-25);sun.intensity=2.15;sun.diffuse=new C(1,.91,.67);
+const ambient=new B.HemisphericLight("cielo",new V(0,1,0),scene);ambient.diffuse=new C(.79,.91,.76);ambient.groundColor=new C(.33,.29,.17);ambient.intensity=.71;
+const shadows=new B.ShadowGenerator(1536,sun);shadows.usePercentageCloserFiltering=true;shadows.filteringQuality=B.ShadowGenerator.QUALITY_LOW;shadows.bias=.0015;shadows.normalBias=.025;shadows.darkness=.08;sun.shadowMinZ=1;sun.shadowMaxZ=105;sun.shadowFrustumSize=44;
+scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=B.ImageProcessingConfiguration.TONEMAPPING_ACES;scene.imageProcessingConfiguration.exposure=1.15;scene.imageProcessingConfiguration.contrast=1.20;
 let seed=92712;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296},range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(rnd()*a.length)],clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),lerp=(a,b,t)=>a+(b-a)*t;
 const color=h=>C.FromHexString(h);
 function mat(name,hex,shine=0){let m=new B.StandardMaterial(name,scene);m.diffuseColor=color(hex);m.specularColor=new C(shine,shine,shine);m.specularPower=40;return m}
@@ -24,8 +24,8 @@ const dirt=mat("tierra húmeda","#d9c1a4");dirt.diffuseTexture=tex("detalle de s
 const groundMat=mat("hojarasca","#ffffff");groundMat.diffuseTexture=tex("hojarasca",(c,s)=>{grain(c,s,"#62663b",["#333c20","#6e7741","#9b8751","#b39b5c","#4b4c28","#505f2c"],20000,.5,5)},32);
 // Superficies fotográficas CC0 (Poly Haven).
 function surface(file,u,v){let t=new B.Texture(file,scene);t.uScale=u;t.vScale=v;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t}
-groundMat.diffuseTexture=surface("suelo-bosque-color.jpg",84,105);groundMat.bumpTexture=surface("suelo-bosque-normal.jpg",84,105);groundMat.bumpTexture.level=.35;groundMat.diffuseColor=new C(.84,.91,.78);
-dirt.diffuseTexture=surface("suelo-via-color.jpg",4,5.2);dirt.bumpTexture=surface("suelo-via-normal.jpg",4,5.2);dirt.bumpTexture.level=.42;dirt.diffuseColor=new C(.97,.92,.82);
+groundMat.diffuseTexture=surface("suelo07.jpg",56,69);groundMat.bumpTexture=surface("suelo-bosque-normal.jpg",56,69);groundMat.bumpTexture.level=.65;groundMat.diffuseColor=new C(.92,.98,.86);
+dirt.diffuseTexture=surface("suelo-via-color.jpg",4,5.2);dirt.bumpTexture=surface("suelo-via-normal.jpg",4,5.2);dirt.bumpTexture.level=.65;dirt.diffuseColor=new C(.83,.83,.72);
 const bark=mat("corteza","#b1a088");bark.diffuseTexture=tex("corteza",(c,s)=>{c.fillStyle="#53402b";c.fillRect(0,0,s,s);for(let i=0;i<650;i++){let x=rnd()*s,y=rnd()*s;c.strokeStyle=pick(["#2f291d","#6b5437","#8e714b","#4c3928","#74784b"]);c.lineWidth=range(1,5);c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+range(-6,6),y+30,x+range(-7,7),y+65,x+range(-5,5),y+range(70,180));c.stroke()}},2);
 const white=mat("blanco carrocería","#f5f5eb",.48),dark=mat("plástico","#242a28",.12),rubber=mat("caucho","#151915"),tread=mat("caucho relieve","#252924"),metal=mat("aluminio","#9ca9a4",.5),glass=mat("vidrio polarizado","#24434a",.65),red=mat("pilotos","#9d2520",.36),light=mat("faros","#fff4cc",.5),blue=mat("overol","#122b52",.12),lime=mat("bandas","#bcf035",.1),skin=mat("piel","#b9855d",.06),hair=mat("cabello","#4e3423"),highlight=mat("visos","#a98148"),pack=mat("mochila","#4a4d39");
 const leavesMat=mat("follaje","#ffffff");leavesMat.backFaceCulling=false;leavesMat.specularColor=new C(.035,.035,.035);
@@ -41,19 +41,26 @@ function shoreRadius(a){return 1+.075*Math.sin(3*a+.6)+.047*Math.cos(5*a-.4)+.02
 function lakeD(x,z){let xx=(x-lake.x)/lake.rx,zz=(z-lake.z)/lake.rz;return Math.hypot(xx,zz)/shoreRadius(Math.atan2(zz,xx))}
 function h(x,z){let wav=.42*Math.sin(x*.105)*Math.sin(z*.08)+.19*Math.sin(z*.16+x*.08)+.11*Math.sin(x*.27+z*.21);let d=lakeD(x,z);return wav*(1-.8*Math.exp(-Math.pow((x-roadX(z))/5,2)))-Math.max(0,1.15-d)*1.8+.05}
 function surfaceHeight(x,z){return h(x,z)+(Math.abs(x-roadX(z))<3.1?.075:0)}
-const ground=B.MeshBuilder.CreateGround("terreno",{width:170,height:210,subdivisions:115},scene);ground.position.z=45;let gp=ground.getVerticesData(B.VertexBuffer.PositionKind), uv=ground.getVerticesData(B.VertexBuffer.UVKind);for(let i=0;i<gp.length;i+=3)gp[i+1]=h(gp[i],gp[i+2]+45);ground.setVerticesData(B.VertexBuffer.PositionKind,gp);let gn=[];B.VertexData.ComputeNormals(gp,ground.getIndices(),gn);ground.setVerticesData(B.VertexBuffer.NormalKind,gn);ground.material=groundMat;ground.receiveShadows=true;
+const ground=B.MeshBuilder.CreateGround("terreno",{width:170,height:210,subdivisions:115},scene);ground.position.z=45;let gp=ground.getVerticesData(B.VertexBuffer.PositionKind), uv=ground.getVerticesData(B.VertexBuffer.UVKind);for(let i=0;i<gp.length;i+=3)gp[i+1]=h(gp[i],gp[i+2]+45);ground.setVerticesData(B.VertexBuffer.PositionKind,gp);let gc=[];for(let i=0;i<gp.length;i+=3){let x=gp[i],z=gp[i+2]+45,a=.85+.12*Math.sin(x*.73)*Math.sin(z*.38)+.08*Math.sin(x*.19+z*.23);gc.push(a*.90,a,a*.86,1)}ground.setVerticesData(B.VertexBuffer.ColorKind,gc);let gn=[];B.VertexData.ComputeNormals(gp,ground.getIndices(),gn);ground.setVerticesData(B.VertexBuffer.NormalKind,gn);ground.material=groundMat;ground.receiveShadows=true;
 function ribbon(n,half,m,y,offset=0){let pos=[],idx=[],uvs=[];for(let i=0;i<=210;i++){let z=-50+i*.73,x=roadX(z)+offset;for(let j=0;j<=6;j++){let xx=x+(j/3-1)*half;pos.push(xx,h(xx,z)+y,z);uvs.push(j/6,z/8)}if(i<210)for(let j=0;j<6;j++){let a=i*7+j,b=a+7;idx.push(a,a+1,b,a+1,b+1,b)}}let mesh=new B.Mesh(n,scene),vd=new B.VertexData();vd.positions=pos;vd.indices=idx;vd.uvs=uvs;vd.normals=[];B.VertexData.ComputeNormals(pos,idx,vd.normals);vd.applyToMesh(mesh);mesh.material=m;mesh.receiveShadows=true;return mesh}
 dirt.backFaceCulling=false;
 const roadMesh=ribbon("vía destapada",3.1,dirt,.075);
 let track=mat("huella","#8d7458");track.diffuseTexture=dirt.diffuseTexture;track.alpha=.27;track.backFaceCulling=false;ribbon("huella derecha",.38,track,.085,.94);ribbon("huella izquierda",.38,track,.085,-.94);
 // Ciénaga de borde irregular; superficie animada, color profundo y pequeños reflejos de cielo.
-const waterMat=mat("agua","#577565",.66);waterMat.diffuseTexture=tex("ondas",(c,s)=>{let g=c.createLinearGradient(0,0,s,s);g.addColorStop(0,"#7f9c8e");g.addColorStop(.5,"#506c60");g.addColorStop(1,"#8aa59a");c.fillStyle=g;c.fillRect(0,0,s,s);for(let i=0;i<2300;i++){c.strokeStyle=pick(["#9eb4a6","#b6c9bd","#415b51","#69877d"]);c.globalAlpha=range(.05,.26);c.lineWidth=range(.3,1.3);let x=rnd()*s,y=rnd()*s;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+range(3,16),y+range(-2,2),x+range(15,55),y+range(-1,1));c.stroke()}c.globalAlpha=1},6);waterMat.backFaceCulling=false;waterMat.alpha=.99;waterMat.emissiveColor=new C(.065,.13,.105);waterMat.specularPower=120;
+const waterMat=mat("ciénaga · agua profunda","#3c6a4d",.63);
+waterMat.backFaceCulling=false;waterMat.emissiveColor=new C(.025,.050,.033);waterMat.specularPower=96;
+waterMat.bumpTexture=surface("agua-normal07.png",18,23);waterMat.bumpTexture.level=.22;
+waterMat.diffuseTexture=tex("color heterogéneo de agua",(c,s)=>{grain(c,s,"#547866",["#466750","#62856d","#47695c","#6b8871"],1100,3,18)},3);
+waterMat.reflectionFresnelParameters=new B.FresnelParameters();
+waterMat.reflectionFresnelParameters.bias=.12;waterMat.reflectionFresnelParameters.power=2.8;
+waterMat.reflectionFresnelParameters.leftColor=new C(.87,.94,.86);waterMat.reflectionFresnelParameters.rightColor=new C(.10,.16,.11);
 const waterHeight=-.25;
 let wp=[lake.x,waterHeight,lake.z],wi=[],wu=[.5,.5];for(let j=0;j<=128;j++){let a=j/128*Math.PI*2,r=shoreRadius(a);wp.push(lake.x+Math.cos(a)*lake.rx*r,waterHeight,lake.z+Math.sin(a)*lake.rz*r);wu.push(.5+Math.cos(a)*r*.5,.5+Math.sin(a)*r*.5);if(j<128)wi.push(0,j+1,j+2)}
 const water=new B.Mesh("ciénaga",scene),wv=new B.VertexData();wv.positions=wp;wv.indices=wi;wv.uvs=wu;wv.normals=[];B.VertexData.ComputeNormals(wp,wi,wv.normals);wv.applyToMesh(water);water.material=waterMat;water.receiveShadows=true;
+const waterMirror=new B.MirrorTexture("reflejos ciénaga",384,scene,true);waterMirror.mirrorPlane=new B.Plane(0,-1,0,waterHeight);waterMirror.renderList=[];waterMirror.level=.78;waterMirror.refreshRate=2;waterMat.reflectionTexture=waterMirror;
 // Cielo en gradiente, sin dependencias externas.
 const sky=B.MeshBuilder.CreateSphere("cielo",{diameter:350,segments:16},scene),skyM=new B.StandardMaterial("cielo",scene);
-skyM.backFaceCulling=false;skyM.disableLighting=true;skyM.fogEnabled=false;skyM.emissiveTexture=tex("atmósfera",(c,s)=>{let g=c.createLinearGradient(0,0,0,s);g.addColorStop(0,"#4d80a9");g.addColorStop(.43,"#a9c6d5");g.addColorStop(.57,"#e2dfc1");g.addColorStop(1,"#93a99b");c.fillStyle=g;c.fillRect(0,0,s,s)},1);skyM.diffuseColor=C.Black();sky.material=skyM;sky.infiniteDistance=true;sky.isPickable=false;
+skyM.backFaceCulling=false;skyM.disableLighting=true;skyM.fogEnabled=false;skyM.emissiveTexture=tex("atmósfera",(c,s)=>{let g=c.createLinearGradient(0,0,0,s);g.addColorStop(0,"#4d80a9");g.addColorStop(.43,"#b4cbd0");g.addColorStop(.57,"#e5dfb4");g.addColorStop(1,"#7e9968");c.fillStyle=g;c.fillRect(0,0,s,s)},1);skyM.diffuseColor=C.Black();sky.material=skyM;sky.infiniteDistance=true;sky.isPickable=false;
 // Vegetación real importada de modelos GLB adaptados para navegador.
 // Las formas son referencias genéricas de bosque tropical, no especies botánicas identificadas.
 const botanicals=[],obstacles=[],treePositions=[],fernPositions=[],grassPositions=[],broadPositions=[];
@@ -66,9 +73,83 @@ for(let i=0;i<160;i++){let z=range(-14,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*r
 for(let i=0;i<145;i++){let a=rnd()*Math.PI*2,r=shoreRadius(a)*range(1.01,1.15),x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;if(Math.abs(x-roadX(z))<3.25)continue;fernPositions.push({x,z,y:h(x,z),sx:range(.9,1.8),sy:range(.9,1.7),sz:range(.9,1.8),yaw:range(-3.14,3.14)})}
 for(let i=0;i<1600;i++){let z=range(-24,122),x=roadX(z)+(rnd()<.5?-1:1)*range(3.25,38);if(lakeD(x,z)<1.0)continue;let scale=range(1.7,4.2);grassPositions.push({x,z,y:h(x,z),sx:scale,sy:scale*range(.85,1.3),sz:scale,yaw:range(-3.14,3.14)})}
 // Herbáceas de hoja ancha, grupos de diferentes alturas en bordes y claros.
-for(let i=0;i<360;i++){let z=range(-15,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*range(3.25,10.7);if(lakeD(x,z)>1.03){let size=range(.55,1.35);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size*range(.75,1.25),sz:size,yaw:range(-3.14,3.14)})}}
-for(let i=0;i<130;i++){let a=rnd()*Math.PI*2,r=shoreRadius(a)*range(1.02,1.17),x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;if(Math.abs(x-roadX(z))<3.2)continue;let size=range(.5,1.2);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}
+for(let i=0;i<360;i++){let z=range(-15,115),sign=rnd()<.5?-1:1,x=roadX(z)+sign*range(3.25,10.7);if(lakeD(x,z)>1.03){let size=range(.38,.84);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size*range(.75,1.25),sz:size,yaw:range(-3.14,3.14)})}}
+for(let i=0;i<130;i++){let a=rnd()*Math.PI*2,r=shoreRadius(a)*range(1.02,1.17),x=lake.x+Math.cos(a)*lake.rx*r,z=lake.z+Math.sin(a)*lake.rz*r;if(Math.abs(x-roadX(z))<3.2)continue;let size=range(.36,.76);broadPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}
 for(let i=0;i<650;i++){let z=range(-14,114),x=roadX(z)+(rnd()<.5?-1:1)*range(3.15,6.1);if(lakeD(x,z)>1.0){let size=range(1.1,3.2);grassPositions.push({x,z,y:h(x,z),sx:size,sy:size,sz:size,yaw:range(-3.14,3.14)})}}
+// Original, low-cost guadua/generic tropical understory models.
+// Multi-ring culms, articulated thin branches and real leaf textures; thin instances reuse geometry.
+const guaduaMeshes=[],guaduaLowMeshes=[],underMeshes=[],guaduaPositions=[],underPositions=[];
+const bambooMat=mat("culmos de guadua","#c6da83",.18);bambooMat.backFaceCulling=false;
+bambooMat.specularPower=46;
+const leafMat=mat("hoja húmeda","#d7ed9d",.18);
+leafMat.diffuseTexture=new B.Texture("hoja07.png",scene,false,false);
+leafMat.diffuseTexture.hasAlpha=true;leafMat.useAlphaFromDiffuseTexture=false;
+leafMat.transparencyMode=B.Material.MATERIAL_ALPHATEST;leafMat.alphaCutOff=.37;
+leafMat.backFaceCulling=false;leafMat.twoSidedLighting=true;leafMat.specularPower=38;
+leafMat.diffuseTexture.anisotropicFilteringLevel=8;
+const leafGreen=[.72,.87,.60],leafGold=[.91,.91,.54];
+function geo(){return {p:[],i:[],uv:[],col:[]}}
+function point(g,p,u,v,c){g.p.push(p.x,p.y,p.z);g.uv.push(u,v);g.col.push(c[0],c[1],c[2],1);return g.p.length/3-1}
+function meshGeo(n,g,m){
+ const a=new B.Mesh(n,scene),d=new B.VertexData();d.positions=g.p;d.indices=g.i;d.uvs=g.uv;d.colors=g.col;d.normals=[];B.VertexData.ComputeNormals(g.p,g.i,d.normals);d.applyToMesh(a);
+ a.material=m;a.receiveShadows=true;a.isPickable=false;a.setEnabled(false);return a;
+}
+function tube(g,a,b,r1,r2,c,sides=7){
+ let delta=b.subtract(a),dir=delta.normalize(),u=V.Cross(dir,Math.abs(dir.y)>.94?V.Right():V.Up()).normalize(),v=V.Cross(dir,u).normalize(),start=g.p.length/3;
+ for(let k=0;k<2;k++){let p=k?b:a,r=k?r2:r1;for(let j=0;j<sides;j++){let ang=j/sides*2*Math.PI,shade=.85+.11*Math.sin(ang+1.1);point(g,p.add(u.scale(Math.cos(ang)*r)).add(v.scale(Math.sin(ang)*r)),j/sides,k,c.map(x=>x*shade))}}
+ for(let j=0;j<sides;j++){let k=(j+1)%sides;g.i.push(start+j,start+sides+j,start+k,start+k,start+sides+j,start+sides+k)}
+}
+function leaf(g,base,vec,width,c,bow=.18){
+ let dir=vec.normalize(),side=V.Cross(dir,new V(0,1,.06)).normalize();if(side.lengthSquared()<.01)side=V.Right();
+ let start=g.p.length/3,L=vec.length();
+ for(let j=0;j<=5;j++){let t=j/5,mid=base.add(vec.scale(t)).add(new V(0,Math.sin(Math.PI*t)*L*bow-.13*L*t*t,0)),w=width*Math.sin(Math.PI*t)**.72+.001;
+ for(let s of [-1,0,1])point(g,mid.add(side.scale(s*w)).add(new V(0,-Math.abs(s)*w*.28,0)),(s+1)/2,1-t,c.map((x,k)=>x*(s===0?1:.92)))}
+ for(let j=0;j<5;j++)for(let k=0;k<2;k++){let a=start+j*3+k;g.i.push(a,a+3,a+1,a+1,a+3,a+4)}
+}
+function makeGuadual(low=false){
+ const stems=geo(),leaves=geo();
+ for(let s=0;s<(low?5:7);s++){
+ let theta=s*2.399+range(-.3,.3),radius=range(.12,.68),origin=new V(Math.cos(theta)*radius,0,Math.sin(theta)*radius),height=range(7.3,11.8),r=range(.057,.094),lean=new V(Math.cos(theta)*range(.40,1.7),0,Math.sin(theta)*range(.4,1.7)),seg=Math.ceil(height/(low?1.15:.46));
+ let at=t=>origin.add(new V(lean.x*t*t,height*t,lean.z*t*t));
+ const tint=pick([[.56,.73,.33],[.72,.80,.39],[.47,.65,.26],[.75,.79,.46],[.48,.62,.29]]);
+ for(let j=0;j<seg;j++){
+  let t=j/seg,q=(j+1)/seg,r0=r*(1-.46*t),r2=r*(1-.46*q),node=.016/height;
+  tube(stems,at(t),at(Math.min(q,t+node)),r0*1.09,r0*1.07,[.51,.58,.30],low?5:8);
+  tube(stems,at(Math.min(q,t+node)),at(q),r0,r2,tint,low?5:8);
+  if(j>seg*.38&&j%(low?3:4)===s%(low?3:4)){
+   let base=at(q),angle=theta+j*1.73,branchDir=new V(Math.cos(angle),range(.1,.65),Math.sin(angle)),L=range(.72,1.65),end=base.add(branchDir.scale(L));tube(stems,base,end,.012,.003,[.54,.65,.30],5);
+   for(let k=1;k<=(low?4:6);k++){
+    let f=k/(low?4:6),anchor=V.Lerp(base,end,f),a=angle+(k%2?-1:1)*range(.5,1.08),length=range(.28,.57)*(1-.24*f);
+    leaf(leaves,anchor,new V(Math.cos(a)*length,range(-.16,.17),Math.sin(a)*length),length*.105,pick([leafGreen,leafGold,[.63,.81,.45]]),.13);
+   }
+  }
+ }
+ }
+ return [meshGeo(low?"Guadua LOD · culmos":"Guadua · culmos y nudos",stems,bambooMat),meshGeo(low?"Guadua LOD · follaje":"Guadua · follaje fino",leaves,leafMat)];
+}
+function makeUnderstory(){
+ let g=geo();
+ for(let k=0;k<10;k++){let a=k*2.4+range(-.35,.35),l=range(.30,.62),y=range(.17,.43);leaf(g,new V(0,.01,0),new V(Math.cos(a)*l,y,Math.sin(a)*l),l*range(.10,.19),pick([leafGreen,[.55,.78,.39],leafGold]),.3)}
+ return [meshGeo("Sotobosque · hojas curvas",g,leafMat)];
+}
+function addGuadua(x,z,scale){
+ if(lakeD(x,z)<1.13||Math.abs(x-roadX(z))<4.5)return;
+ if(guaduaPositions.some(t=>Math.hypot(t.x-x,t.z-z)<3.5))return;
+ if([[7.9,22],[12.3,13],[-8,29],[-4.7,7],[-5.2,12]].some(t=>Math.hypot(x-t[0],z-t[1])<3.1))return;
+ guaduaPositions.push({x,z,y:h(x,z)-.025,sx:scale,sy:scale*range(.85,1.15),sz:scale,yaw:range(-3.14,3.14)});
+ if(Math.abs(x-roadX(z))<20)obstacles.push({x,z,r:.50*scale});
+}
+// Dense natural groves, interspersed with broadleaf trees rather than a copy of a reference game.
+for(let z=-13;z<108;z+=range(4.4,7.4))for(let side of [-1,1]){
+ let x=roadX(z)+side*range(5.0,9.9);addGuadua(x,z,range(.82,1.24));
+ if(rnd()<.78)addGuadua(x+side*range(3.8,6.6),z+range(-2,2),range(.91,1.38));
+}
+for(let k=0;k<200;k++){let x=range(-57,64),z=range(-27,135);addGuadua(x,z,range(.8,1.55))}
+for(let k=0;k<1120;k++){
+ let z=range(-20,118),x=roadX(z)+(rnd()<.5?-1:1)*range(3.18,32);
+ if(lakeD(x,z)<1.035)continue;let scale=range(.43,1.25);underPositions.push({x,z,y:h(x,z)-.015,sx:scale,sy:scale,sz:scale,yaw:range(-3.14,3.14)});
+}
+
 function instMat(p){return B.Matrix.Compose(new V(p.sx,p.sy,p.sz),B.Quaternion.RotationAxis(V.Up(),p.yaw),new V(p.x,p.y,p.z))}
 function applyInstances(meshes,placements){
  let buffer=new Float32Array(placements.length*16);placements.forEach((p,i)=>instMat(p).copyToArray(buffer,i*16));
@@ -77,30 +158,38 @@ function applyInstances(meshes,placements){
 async function meshModel(file){let result=await B.SceneLoader.ImportMeshAsync("", "./",file,scene);
  let meshes=result.meshes.filter(m=>m.getTotalVertices()>0), info=meshes.map(m=>({m,w:m.computeWorldMatrix(true).clone(),name:m.name}));
  for(let {m,w} of info){m.setParent(null);m.bakeTransformIntoVertices(w);m.position.set(0,0,0);m.rotation.set(0,0,0);m.rotationQuaternion=null;m.scaling.set(1,1,1);m.isPickable=false;m.receiveShadows=true;m.setEnabled(false);
- if(m.material){m.material.backFaceCulling=false;if(m.material instanceof B.PBRMaterial){m.material.directIntensity=1.1;m.material.environmentIntensity=.55;}}
+ if(m.material){m.material.backFaceCulling=false;if(m.material instanceof B.PBRMaterial){m.material.directIntensity=1.0;m.material.environmentIntensity=.60;if(file.includes("graminea")){m.material.transparencyMode=B.PBRMaterial.PBRMATERIAL_ALPHATEST;m.material.alphaCutOff=.35;}}}
  }
  for(let n of result.meshes.filter(m=>!meshes.includes(m)))n.dispose(false,false);
  return info.map(x=>x.m)
 }
 async function loadVegetation(){
- let results=await Promise.all([meshModel("bosque-arbol.glb"),meshModel("bosque-helecho.glb"),meshModel("bosque-graminea.glb"),meshModel("bosque-hoja-ancha.glb")]);
+ let results=await Promise.all([meshModel("bosque-arbol07.glb"),meshModel("bosque-helecho.glb"),meshModel("bosque-graminea.glb"),meshModel("bosque-hoja-ancha07.glb")]);
  for(let m of results[0]){if(m.name.startsWith("HIGH_"))highMeshes.push(m);else if(m.name.startsWith("LOW_"))lowMeshes.push(m);}
  if(!highMeshes.length||!lowMeshes.length)throw Error("Los niveles de detalle del árbol no están disponibles.");
  fernMeshes.push(...results[1]);grassMeshes.push(...results[2]);broadMeshes.push(...results[3]);
  // For balanced quality cast only near tree trunks/crowns; distant LOD receives shadows.
  for(let m of highMeshes)shadowTree(m);
+ guaduaMeshes.push(...makeGuadual());guaduaLowMeshes.push(...makeGuadual(true));underMeshes.push(...makeUnderstory());
+ shadowTree(guaduaMeshes[0]);shadowTree(guaduaMeshes[1]);
+ waterMirror.renderList=[sky,...lowMeshes,...guaduaLowMeshes,...guaduaMeshes];
  vegetationReady=true;refreshVegetation(true)
 }
 function refreshVegetation(force=false){
- if(!vegetationReady||(!force&&elapsed-vegLast<.75))return;vegLast=elapsed;
- let p=driving?car.position:person.position,D=t=>Math.hypot(p.x-t.x,p.z-t.z),nearRadius=quality==="high"?25:16;
- let clear=t=>!fauna.some(a=>a.id!=="guacamaya"&&Math.hypot(t.x-a.x,t.z-a.z)<a.radius+0.65);
+ if(!vegetationReady||(!force&&elapsed-vegLast<.60))return;vegLast=elapsed;
+ let p=driving?car.position:person.position,D=t=>Math.hypot(p.x-t.x,p.z-t.z),nearRadius=quality==="high"?22:14;
+ let clear=t=>(driving||D(t)>1.25)&&!fauna.some(a=>a.id!=="guacamaya"&&Math.hypot(t.x-a.x,t.z-a.z)<a.radius+0.65);
  let near=[],far=[];
  for(let t of treePositions){let d=D(t);if(d<nearRadius)near.push(t);else if(d<(quality==="high"?95:72))far.push(t)}
  applyInstances(highMeshes,near);applyInstances(lowMeshes,far);
  applyInstances(fernMeshes,fernPositions.filter(t=>clear(t)&&D(t)<(quality==="high"?45:30)));
  applyInstances(grassMeshes,grassPositions.filter(t=>D(t)<(quality==="high"?35:21)));
  applyInstances(broadMeshes,broadPositions.filter(t=>clear(t)&&D(t)<(quality==="high"?42:30)));
+ let guaduaDetail=quality==="high"?29:21;
+ applyInstances(guaduaMeshes,guaduaPositions.filter(t=>D(t)<guaduaDetail));
+ applyInstances(guaduaLowMeshes,guaduaPositions.filter(t=>D(t)>=guaduaDetail&&D(t)<(quality==="high"?83:69)));
+ applyInstances(underMeshes,underPositions.filter(t=>clear(t)&&D(t)<(quality==="high"?37:25)));
+ waterMirror.refreshRate=lakeD(p.x,p.z)<2.15?(quality==="high"?2:5):0;
 }
 let rocks=[];for(let j=0;j<115;j++){let z=range(-15,100),x=roadX(z)+(rnd()<.5?-1:1)*range(2.6,9);if(lakeD(x,z)<1)continue;let r=range(.08,.38),a=B.MeshBuilder.CreateIcoSphere("piedra",{radius:r,subdivisions:1},scene);a.position.set(x,h(x,z)+r*.25,z);a.scaling.set(range(.8,1.5),.65,range(.7,1.2));a.rotation.y=rnd()*6;a.material=stone;rocks.push(a)}B.Mesh.MergeMeshes(rocks,true,true)?.setEnabled(true);
 // Vehículo personalizado doble cabina, platón, faros, espejos y llantas con relieve.
@@ -172,7 +261,7 @@ async function loadDetailedModels(){
  hidePlaceholder(oldCarMeshes);
  // Parent is temporarily enabled so the linked head transform can be evaluated in the bind pose.
  person.setEnabled(true);
- for(let [gender,file,height] of [["female","guardiana06.glb",1.7024],["male","guardian06.glb",1.7847]]){
+ for(let [gender,file,height] of [["female","guardiana07.glb",1.7024],["male","guardian07.glb",1.7847]]){
   let data=await load(file,person),{r,root}=data;
   r.animationGroups.forEach(a=>a.stop());
   const head=[...r.transformNodes,...r.meshes].find(n=>n.name==="head");
@@ -188,7 +277,7 @@ function selectDetailedAvatar(gender){
 function animateDetailedAvatar(moving,running,velocity,dt){
  let a=avatarModels[selected];if(!a)return;
  let name=moving?(running?"run":"walk"):"idle";
- let rate=name==="idle"?1:clamp(velocity/(name==="run"?3.45:1.62),.36,1.22);
+ let rate=name==="idle"?1:clamp(velocity/(name==="run"?3.0:1.62),.36,1.22);
  let target=a.groups.find(g=>g.name===name);if(!target)return;
  if(a.current!==name){
   let outgoing=a.groups.find(g=>g.name===a.current);
@@ -289,7 +378,7 @@ if(!driving){c.fillStyle="#fff";c.fillRect(mx(car.position.x)-3,mz(car.position.
 c.translate(80,80);c.rotate(driving?heading:walkHeading);c.fillStyle="#fff";c.strokeStyle="#234d33";c.lineWidth=2;c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.fill();c.stroke();c.restore()}
 let lastMap=0,camP=camera.position.clone(),camT=new V(0,1,0);
 function update(dt){
-elapsed+=dt;const t=elapsed;waterMat.diffuseTexture.uOffset=t*.007;waterMat.diffuseTexture.vOffset=t*.003;refreshVegetation();
+elapsed+=dt;const t=elapsed;waterMat.diffuseTexture.uOffset=t*.003;waterMat.diffuseTexture.vOffset=t*.002;waterMat.bumpTexture.uOffset=t*.006;waterMat.bumpTexture.vOffset=t*.009;refreshVegetation();
 for(let a of botanicals){a.p.rotation.z=Math.sin(t*1.1+a.phase)*.055;a.p.rotation.x=Math.sin(t*.7+a.phase)*.035}
 for(let a of fauna){let p=a.root.position,theta=t*(a.id==="morfo"?.64:.18)+a.phase,x=a.x+Math.cos(theta)*a.radius,z=a.z+Math.sin(theta)*a.radius;
 if(a.id==="guacamaya"){p.set(x,h(x,z)+4.8+Math.sin(t*.85)*.42,z);a.root.rotation.y=Math.atan2(-Math.sin(theta),Math.cos(theta))}
@@ -309,7 +398,7 @@ wheelAngle+=speed*dt/.39;for(let w of rollingWheels){w.n.rotationQuaternion=w.re
 $("speed").textContent=Math.round(Math.abs(speed)*3.6)+" km/h";
 if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
 }else{
- let len=Math.min(1,Math.hypot(steer,forward)),gait=run?3.45:1.62;
+ let len=Math.min(1,Math.hypot(steer,forward)),gait=run?3.0:1.62;
  let desiredSpeed=len>.08?gait*len:0;
  footSpeed=lerp(footSpeed,desiredSpeed,1-Math.exp(-dt*(desiredSpeed>footSpeed?9:13)));
  if(footSpeed<.05)footSpeed=0;
@@ -327,7 +416,7 @@ if(Math.abs(steer)>.1||Math.abs(forward)>.1)lookYaw*=Math.exp(-dt*.9)
  animateDetailedAvatar(actual>.12,!!run&&actual>1.75,actual,dt);
 
 }}
-let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?7.8:4.3,height=driving?3.35:2.30;
+let subject=driving?car:person,angle=(driving?heading:walkHeading)+lookYaw,dist=driving?6.9:4.0,height=driving?2.95:2.18;
 let desired=subject.position.add(new V(-Math.sin(angle)*dist,height+lookPitch*dist,-Math.cos(angle)*dist));
 desired.y=Math.max(desired.y,h(desired.x,desired.z)+.8);let target=subject.position.add(new V(Math.sin(angle)*(driving?2.3:1.1),driving?1.06:1.16,Math.cos(angle)*(driving?2.3:1.1)));
 if(focusTarget&&(driving||panelOpen||focusRelease&&elapsed>=focusRelease))clearFocus();
@@ -355,6 +444,6 @@ $("start").textContent="Cargando bosque y modelos 3D…";await loadVegetation();
 $("start").onclick=async()=>{selected=document.querySelector('input[name="avatar"]:checked').value;pony.setEnabled(selected==="female");selectDetailedAvatar(selected);started=true;$("intro").hidden=true;$("hud").hidden=false;ui();if(mobile){try{await document.documentElement.requestFullscreen?.();await screen.orientation?.lock?.("landscape")}catch{}}toast("Conduce por la vía. Detente para bajar con E o el botón.");orientation()};
 engine.runRenderLoop(()=>{const dt=Math.min(.05,engine.getDeltaTime()/1000||.016);update(dt);scene.render()});
 await Promise.race([scene.whenReadyAsync(),new Promise(resolve=>setTimeout(resolve,3500))]);$("start").disabled=false;$("start").textContent="Iniciar expedición";
-window.__guardianes={engine,scene,car,person,fauna,roadMesh,water,avatarModels,rollingWheels,get focus(){return focusTarget?.id||null},get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length}},get state(){return {started,driving,found,speed,quality}}};
+window.__guardianes={engine,scene,car,person,fauna,roadMesh,water,avatarModels,rollingWheels,get focus(){return focusTarget?.id||null},get vegetation(){return {ready:vegetationReady,high:highMeshes.length,low:lowMeshes.length,trees:treePositions.length,guadua:guaduaPositions.length,understory:underPositions.length}},get state(){return {started,driving,found,speed,quality}}};
 }catch(e){fail(e)}
 })();
